@@ -26,8 +26,13 @@ function niceStep(x: number): number {
 }
 
 /** Rounds a domain out to clean tick values, e.g. 0 / 5k / 10k / 15k. */
-function niceScale(lo: number, hi: number, count = 3): { lo: number; hi: number; ticks: number[] } {
-  const step = niceStep((hi - lo) / count)
+function niceScale(
+  lo: number,
+  hi: number,
+  count = 3,
+  stepFor: (rough: number) => number = niceStep,
+): { lo: number; hi: number; ticks: number[] } {
+  const step = stepFor((hi - lo) / count)
   const nlo = Math.floor(lo / step) * step
   const nhi = Math.ceil(hi / step) * step
   const ticks: number[] = []
@@ -70,6 +75,10 @@ interface ChartProps {
   axisFormat?: (v: number) => string
   emptyText: string
   goalLabel?: string
+  /** Picks the y-axis tick spacing from a rough step, e.g. to land on whole minutes. */
+  stepFor?: (rough: number) => number
+  /** Label for a point's date in the readout. */
+  dateLabel?: (key: string) => string
 }
 
 function useScrub(n: number, width: number) {
@@ -88,16 +97,18 @@ function Readout({
   trend,
   format,
   fallback,
+  dateLabel = shortDate,
 }: {
   point?: Point
   trend?: Point
   format: (v: number) => string
   fallback: string
+  dateLabel?: (key: string) => string
 }) {
   if (!point) return <div className="chart-readout muted">{fallback}</div>
   return (
     <div className="chart-readout">
-      <span className="muted">{shortDate(point.key)}</span>
+      <span className="muted">{dateLabel(point.key)}</span>
       <strong>{point.value !== undefined ? format(point.value) : '—'}</strong>
       {trend?.value !== undefined && <span className="muted">avg {format(trend.value)}</span>}
     </div>
@@ -114,6 +125,8 @@ export function LineChart({
   format,
   axisFormat = format,
   emptyText,
+  stepFor,
+  dateLabel,
 }: ChartProps & { connect?: boolean }) {
   const [ref, width] = useWidth()
   const n = points.length
@@ -122,7 +135,7 @@ export function LineChart({
   const values = [...points, ...(trend ?? [])].map((p) => p.value).filter((v): v is number => v !== undefined)
   if (goal !== undefined) values.push(goal)
   const hasData = points.some((p) => p.value !== undefined)
-  const { lo, hi, ticks } = niceScale(...domain(values, 0.08))
+  const { lo, hi, ticks } = niceScale(...domain(values, 0.08), 3, stepFor)
   const innerW = width - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
   const x = (i: number) => PAD.left + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW)
@@ -145,6 +158,7 @@ export function LineChart({
         trend={idx !== null ? trend?.[idx] : trend?.at(-1)}
         format={format}
         fallback={emptyText}
+        dateLabel={dateLabel}
       />
       <svg width={width} height={H} onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={onLeave}>
         <defs>
@@ -185,7 +199,7 @@ export function LineChart({
   )
 }
 
-export function BarChart({ points, trend, goal, color, format, axisFormat = format, emptyText }: ChartProps) {
+export function BarChart({ points, trend, goal, color, format, axisFormat = format, emptyText, dateLabel }: ChartProps) {
   const [ref, width] = useWidth()
   const n = points.length
   const { idx, onMove, onLeave } = useScrub(n, width)
@@ -208,6 +222,7 @@ export function BarChart({ points, trend, goal, color, format, axisFormat = form
         trend={idx !== null ? trend?.[idx] : trend?.at(-1)}
         format={format}
         fallback={emptyText}
+        dateLabel={dateLabel}
       />
       <svg width={width} height={H} onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={onLeave}>
         {ticks.map((t) => (

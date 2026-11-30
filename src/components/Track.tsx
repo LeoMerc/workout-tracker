@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { addDays, fromKey, todayKey } from '../dates'
 import { actions, useAppState } from '../store'
 import { averageSteps, latest, movingAverage, series, stepStreak, trendChange } from '../trends'
+import type { TrackView } from '../types'
 import { BarChart, LineChart, Ring } from './Charts'
 import { DailyLog } from './DailyLog'
+import { GoalEditor } from './GoalEditor'
 import { Icon } from './Icon'
+import { Runs } from './Runs'
 
 const ranges = [
   { id: '1W', days: 7 },
@@ -16,7 +19,27 @@ const ranges = [
 const fmtInt = (v: number) => Math.round(v).toLocaleString()
 const fmtK = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${Math.round(v)}`)
 
-export function Track() {
+export function Track({ view, onViewChange }: { view: TrackView; onViewChange: (v: TrackView) => void }) {
+  return (
+    <>
+      <header className="page-head">
+        <p className="eyebrow">{view === 'body' ? 'Body' : 'Running'}</p>
+        <h1>Track</h1>
+      </header>
+      <div className="segmented">
+        <button className={view === 'body' ? 'active' : ''} onClick={() => onViewChange('body')}>
+          <Icon name="scale" size={16} /> Body
+        </button>
+        <button className={view === 'runs' ? 'active' : ''} onClick={() => onViewChange('runs')}>
+          <Icon name="run" size={16} /> Runs
+        </button>
+      </div>
+      {view === 'body' ? <Body /> : <Runs />}
+    </>
+  )
+}
+
+function Body() {
   const state = useAppState()
   const unit = state.settings.unit
   const [range, setRange] = useState<(typeof ranges)[number]>(ranges[1])
@@ -44,11 +67,6 @@ export function Track() {
 
   return (
     <>
-      <header className="page-head">
-        <p className="eyebrow">Body</p>
-        <h1>Track</h1>
-      </header>
-
       <DailyLog allowDate date={logDate} onDateChange={setLogDate} />
 
       <div className="segmented range">
@@ -167,50 +185,5 @@ export function Track() {
         </section>
       )}
     </>
-  )
-}
-
-function GoalEditor({ label, value, suffix, decimal, onSave }: {
-  label: string
-  value?: number
-  suffix: string
-  decimal?: boolean
-  onSave: (v: number | undefined) => void
-}) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
-
-  if (editing) {
-    const commit = () => {
-      const n = decimal ? parseFloat(draft) : parseInt(draft.replace(/[^\d]/g, ''), 10)
-      onSave(Number.isFinite(n) && n > 0 ? n : undefined)
-      setEditing(false)
-    }
-    return (
-      <div className="goal-edit">
-        <input
-          autoFocus
-          inputMode={decimal ? 'decimal' : 'numeric'}
-          value={draft}
-          placeholder={suffix}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-        />
-        <button className="btn small" onClick={commit}>Set</button>
-      </div>
-    )
-  }
-
-  return (
-    <button
-      className="goal-pill"
-      onClick={() => {
-        setDraft(value?.toString() ?? '')
-        setEditing(true)
-      }}
-    >
-      <Icon name="target" size={14} />
-      {value ? `${label}: ${value.toLocaleString()} ${suffix}` : `Set ${label.toLowerCase()}`}
-    </button>
   )
 }

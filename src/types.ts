@@ -118,10 +118,20 @@ export interface Baseline {
 export type Unit = 'lb' | 'kg'
 
 export type Tab = 'today' | 'program' | 'track' | 'history' | 'settings'
+export type TrackView = 'body' | 'runs'
 
 export interface DailyEntry {
   weight?: number
   steps?: number
+}
+
+export interface Run {
+  id: string
+  /** Local date, "YYYY-MM-DD". */
+  date: string
+  miles: number
+  seconds: number
+  note?: string
 }
 
 export interface AppState {
@@ -133,6 +143,7 @@ export interface AppState {
   baseline: Baseline
   /** Keyed by local date, "YYYY-MM-DD". */
   daily: Record<string, DailyEntry>
-  goals: { steps?: number; weight?: number }
+  goals: { steps?: number; weight?: number; weeklyMiles?: number }
+  runs: Run[]
   settings: { unit: Unit }
 }

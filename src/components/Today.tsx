@@ -4,7 +4,8 @@ import { blockDuration, dayLabel, plural, weekLabel } from '../format'
 import { getProgram } from '../programs'
 import { getProgress, isDayDone, useAppState } from '../store'
 import { latest, trendChange } from '../trends'
-import type { Day, Program, Tab } from '../types'
+import { fmtMiles, formatPace, paceOf, weekStart as runWeekStart, runsBetween, sortRuns, totals } from '../runs'
+import type { Day, Program, Tab, TrackView } from '../types'
 import { BaselineCard } from './BaselineCard'
 import { Ring } from './Charts'
 import { DailyLog } from './DailyLog'
@@ -27,7 +28,10 @@ function dayMeta(day: Day): string {
   return secs ? `${Math.round(secs / 60)} min on the clock` : plural(day.blocks?.length ?? 0, 'part')
 }
 
-export function Today({ onOpenSession, onGoTo }: { onOpenSession: () => void; onGoTo: (tab: Tab) => void }) {
+export function Today({ onOpenSession, onGoTo }: {
+  onOpenSession: () => void
+  onGoTo: (tab: Tab, trackView?: TrackView) => void
+}) {
   const state = useAppState()
   const [now] = useState(() => new Date())
   const program = getProgram(state.activeProgramId)
@@ -58,6 +62,8 @@ export function Today({ onOpenSession, onGoTo }: { onOpenSession: () => void; on
       getProgram(s.programId).weeks[s.week]?.days[s.day]?.kind !== 'rest' &&
       toKey(new Date(s.finishedAt)) >= weekStart,
   ).length
+  const runWeek = totals(runsBetween(state.runs, runWeekStart(today), today))
+  const lastRun = sortRuns(state.runs)[0]
 
   return (
     <>
@@ -109,7 +115,7 @@ export function Today({ onOpenSession, onGoTo }: { onOpenSession: () => void; on
       )}
 
       <div className="tiles">
-        <button className="tile weight" onClick={() => onGoTo('track')}>
+        <button className="tile weight" onClick={() => onGoTo('track', 'body')}>
           <span className="tile-label"><Icon name="scale" size={15} /> Weight</span>
           <strong>{weight?.value !== undefined ? weight.value.toFixed(1) : '—'}</strong>
           <span className="tile-sub">
@@ -118,7 +124,7 @@ export function Today({ onOpenSession, onGoTo }: { onOpenSession: () => void; on
               : state.settings.unit}
           </span>
         </button>
-        <button className="tile steps" onClick={() => onGoTo('track')}>
+        <button className="tile steps" onClick={() => onGoTo('track', 'body')}>
           <Ring value={steps} max={stepGoal} size={58} stroke={7} color="var(--steps)">
             <Icon name="steps" size={16} />
           </Ring>
@@ -133,6 +139,19 @@ export function Today({ onOpenSession, onGoTo }: { onOpenSession: () => void; on
           <span className="tile-sub">{workoutsThisWeek === 1 ? 'workout' : 'workouts'}</span>
         </button>
       </div>
+
+      <button className="run-card" onClick={() => onGoTo('track', 'runs')}>
+        <span className="run-card-icon"><Icon name="run" size={22} /></span>
+        <span className="run-card-text">
+          <strong>{runWeek.count ? `${fmtMiles(runWeek.miles)} mi this week` : 'Running'}</strong>
+          <span>
+            {lastRun
+              ? `Last run: ${fmtMiles(lastRun.miles)} mi at ${formatPace(paceOf(lastRun))} /mi`
+              : 'Log a run to track your miles and pace'}
+          </span>
+        </span>
+        <span className="run-card-cta"><Icon name="plus" size={16} /> Log</span>
+      </button>
 
       <DailyLog />
 

@@ -19,6 +19,7 @@ const paths = {
   timer: 'M12 8v5l3 2M9 2h6M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
   trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  run: 'M14.5 5.5a1.75 1.75 0 1 0 0-.01M9 21l2.5-5.5L14 17v4M7 12.5l2.5-3.5 3.5 1 2 3 3 1M11.5 15.5 13 10',
 } as const
 
 export type IconName = keyof typeof paths

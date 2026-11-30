@@ -8,7 +8,7 @@ import { Settings } from './components/Settings'
 import { Today } from './components/Today'
 import { Track } from './components/Track'
 import { useAppState } from './store'
-import type { Tab } from './types'
+import type { Tab, TrackView } from './types'
 
 const tabs: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'today', label: 'Today', icon: 'home' },
@@ -21,6 +21,7 @@ const tabs: { id: Tab; label: string; icon: IconName }[] = [
 export default function App() {
   const state = useAppState()
   const [tab, setTab] = useState<Tab>('today')
+  const [trackView, setTrackView] = useState<TrackView>('body')
   const [sessionOpen, setSessionOpen] = useState(false)
 
   const active = state.sessions.find((s) => s.id === state.activeSessionId && !s.finishedAt)
@@ -38,9 +39,17 @@ export default function App() {
   return (
     <div className="app">
       <main className="page" key={tab}>
-        {tab === 'today' && <Today onOpenSession={openSession} onGoTo={setTab} />}
+        {tab === 'today' && (
+          <Today
+            onOpenSession={openSession}
+            onGoTo={(t, view) => {
+              if (view) setTrackView(view)
+              setTab(t)
+            }}
+          />
+        )}
         {tab === 'program' && <ProgramView onOpenSession={openSession} />}
-        {tab === 'track' && <Track />}
+        {tab === 'track' && <Track view={trackView} onViewChange={setTrackView} />}
         {tab === 'history' && <History />}
         {tab === 'settings' && <Settings />}
       </main>

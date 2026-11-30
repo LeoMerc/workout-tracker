@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getProgram, programs } from './programs'
 import { resetSetTiming } from './timer'
-import type { AppState, Baseline, DailyEntry, LogField, Session, SetEntry, Unit } from './types'
+import type { AppState, Baseline, DailyEntry, LogField, Run, Session, SetEntry, Unit } from './types'
 
 const STORAGE_KEY = 'workout-tracker:v1'
 
@@ -14,6 +14,7 @@ function defaultState(): AppState {
     baseline: {},
     daily: {},
     goals: { steps: 10000 },
+    runs: [],
     settings: { unit: 'lb' },
   }
 }
@@ -186,6 +187,15 @@ export const actions = {
       else daily[date] = entry
       return { ...s, daily }
     })
+  },
+
+  saveRun(run: Omit<Run, 'id'> & { id?: string }) {
+    const saved: Run = { ...run, id: run.id ?? crypto.randomUUID() }
+    update((s) => ({ ...s, runs: [...s.runs.filter((r) => r.id !== saved.id), saved] }))
+  },
+
+  deleteRun(id: string) {
+    update((s) => ({ ...s, runs: s.runs.filter((r) => r.id !== id) }))
   },
 
   setGoals(patch: Partial<AppState['goals']>) {
