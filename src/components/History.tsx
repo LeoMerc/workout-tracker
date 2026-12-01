@@ -267,6 +267,8 @@ function WorkoutCard({ session, unit }: { session: Session; unit: Unit }) {
   const setsDone = logged.reduce((n, x) => n + x.sets.length, 0)
   const cols = Math.max(0, ...logged.map((x) => x.sets.length))
   const results = Object.entries(session.results ?? {}).filter(([, v]) => v) as [LogField, string][]
+  const mixedWorkout = day.exercises.length > 0 && !!day.blocks?.length
+  const labels = mixedWorkout ? { ...resultNames, time: 'Cardio time' } : resultNames
   const t = sessionTiming(session)
   const totalVolume = logged.reduce((n, x) => n + volume(x.sets), 0)
 
@@ -284,7 +286,7 @@ function WorkoutCard({ session, unit }: { session: Session; unit: Unit }) {
             {setsDone > 0 && <span className="tag">{plural(setsDone, 'set')}</span>}
             {t.avgSet !== undefined && <span className="tag">{formatSeconds(t.avgSet)} / set</span>}
             {results.map(([k, v]) => (
-              <span key={k} className="tag">{v} {k === 'time' ? '' : resultNames[k].toLowerCase()}</span>
+              <span key={k} className="tag">{v}{(k !== 'time' || mixedWorkout) && ` ${labels[k].toLowerCase()}`}</span>
             ))}
           </div>
         </div>
@@ -327,7 +329,7 @@ function WorkoutCard({ session, unit }: { session: Session; unit: Unit }) {
                 </div>
               )}
               {results.map(([k, v]) => (
-                <div key={k}><strong>{v}</strong><span>{resultNames[k]}</span></div>
+                <div key={k}><strong>{v}</strong><span>{labels[k]}</span></div>
               ))}
             </div>
           )}

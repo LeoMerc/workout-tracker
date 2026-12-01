@@ -56,6 +56,7 @@ export interface Day {
   goal?: string
   exercises: Exercise[]
   blocks?: Block[]
+  blocksFirst?: boolean
   log?: LogField[]
 }
 
@@ -72,6 +73,8 @@ export interface Program {
   equipment?: string
   /** Programs that use pace/calorie targets need a baseline test. */
   usesBaseline?: boolean
+  /** Start over at the first workout after the final day. */
+  repeat?: boolean
   guidelines: string[]
   glossary: { term: string; meaning: string }[]
   weeks: Week[]
@@ -135,7 +138,7 @@ export interface Run {
 }
 
 export interface AppState {
-  version: 1
+  version: 2
   activeProgramId: string
   progress: Record<string, { week: number; day: number }>
   sessions: Session[]

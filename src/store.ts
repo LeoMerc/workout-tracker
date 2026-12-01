@@ -7,7 +7,7 @@ const STORAGE_KEY = 'workout-tracker:v1'
 
 function defaultState(): AppState {
   return {
-    version: 1,
+    version: 2,
     activeProgramId: programs[0].id,
     progress: {},
     sessions: [],
@@ -19,9 +19,21 @@ function defaultState(): AppState {
   }
 }
 
-function isAppState(value: unknown): value is AppState {
-  const v = value as AppState
-  return !!v && v.version === 1 && Array.isArray(v.sessions) && typeof v.progress === 'object'
+type SavedState = Omit<AppState, 'version'> & { version: 1 | 2 }
+
+function isSavedState(value: unknown): value is SavedState {
+  const v = value as SavedState
+  return !!v && (v.version === 1 || v.version === 2) && Array.isArray(v.sessions) && typeof v.progress === 'object'
+}
+
+function restore(saved: SavedState): AppState {
+  const defaults = defaultState()
+  return {
+    ...defaults,
+    ...saved,
+    version: defaults.version,
+    activeProgramId: saved.version === 1 ? defaults.activeProgramId : saved.activeProgramId,
+  }
 }
 
 function load(): AppState {
@@ -29,7 +41,7 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (isAppState(parsed)) return { ...defaultState(), ...parsed }
+      if (isSavedState(parsed)) return restore(parsed)
     }
   } catch {
     // Corrupt storage falls through to a fresh state.
@@ -73,6 +85,7 @@ export function nextPosition(programId: string, week: number, day: number) {
   const program = getProgram(programId)
   if (day + 1 < program.weeks[week].days.length) return { week, day: day + 1 }
   if (week + 1 < program.weeks.length) return { week: week + 1, day: 0 }
+  if (program.repeat) return { week: 0, day: 0 }
   return { week, day }
 }
 
@@ -228,8 +241,8 @@ export const actions = {
 
   importJson(json: string) {
     const parsed = JSON.parse(json)
-    if (!isAppState(parsed)) throw new Error('That file is not a workout backup.')
-    setState({ ...defaultState(), ...parsed })
+    if (!isSavedState(parsed)) throw new Error('That file is not a workout backup.')
+    setState(restore(parsed))
   },
 
   resetAll() {
@@ -242,7 +255,13 @@ export function finishedSessions(s: AppState): Session[] {
 }
 
 export function isDayDone(s: AppState, programId: string, week: number, day: number): boolean {
-  return s.sessions.some((x) => x.finishedAt && x.programId === programId && x.week === week && x.day === day)
+  const program = getProgram(programId)
+  const lastWeek = program.weeks.length - 1
+  const lastDay = program.weeks[lastWeek].days.length - 1
+  const cycleEnd = program.repeat
+    ? s.sessions.findLastIndex((x) => x.finishedAt && x.programId === programId && x.week === lastWeek && x.day === lastDay)
+    : -1
+  return s.sessions.some((x, i) => i > cycleEnd && x.finishedAt && x.programId === programId && x.week === week && x.day === day)
 }
 
 /** Sets from the most recent finished session that included an exercise with this name. */

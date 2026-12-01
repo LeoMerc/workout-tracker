@@ -30,8 +30,8 @@ export function ex(
   name: string,
   sets: number,
   target: string,
-  rest: string,
-  rpe: string | undefined,
+  rest?: string,
+  rpe?: string,
   opts: ExOptions = {},
 ): ExerciseDraft {
   return { name, sets, target, rest, rpe, ...opts }

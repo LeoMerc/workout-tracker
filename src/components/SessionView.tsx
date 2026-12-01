@@ -20,6 +20,33 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
   const day = program.weeks[session.week].days[session.day]
   const [timerBlock, setTimerBlock] = useState<number | null>(null)
   const elapsed = useElapsed(session.startedAt)
+  const cardio = (
+    <>
+      {day.goal && <p className="muted">{day.goal}</p>}
+      <BlockList day={day} baseline={state.baseline} onStartTimer={setTimerBlock} />
+      {!!day.log?.length && (
+        <section className="card">
+          <h3>Results</h3>
+          <div className="field-row">
+            {day.log.map((field) => (
+              <label key={field}>
+                {field === 'time' && day.exercises.length ? 'Cardio time' : resultLabels[field].label}
+                <input
+                  inputMode={resultLabels[field].numeric ? 'numeric' : 'text'}
+                  placeholder={resultLabels[field].placeholder}
+                  value={session.results?.[field] ?? ''}
+                  onChange={(ev) => actions.setResult(session.id, field, ev.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+          {day.kind === 'test' && (
+            <p className="muted small">Finishing this test updates your baseline, so every target in the program uses your new numbers.</p>
+          )}
+        </section>
+      )}
+    </>
+  )
 
   const finish = () => {
     restTimer.stop()
@@ -48,6 +75,8 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
         <p><a href={day.video} target="_blank" rel="noreferrer">▶ Watch the demo video</a></p>
       )}
 
+      {day.blocksFirst && cardio}
+
       {day.kind === 'strength' &&
         day.exercises.map((e, i) => (
           <StrengthExercise key={e.id} session={session} exercise={e} exIdx={i} unit={state.settings.unit} />
@@ -55,31 +84,7 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
 
       {day.kind === 'circuit' && <CircuitLog session={session} day={day} unit={state.settings.unit} />}
 
-      {(day.kind === 'cardio' || day.kind === 'test') && (
-        <>
-          {day.goal && <p className="muted">{day.goal}</p>}
-          <BlockList day={day} baseline={state.baseline} onStartTimer={setTimerBlock} />
-          <section className="card">
-            <h3>Results</h3>
-            <div className="field-row">
-              {(day.log ?? []).map((field) => (
-                <label key={field}>
-                  {resultLabels[field].label}
-                  <input
-                    inputMode={resultLabels[field].numeric ? 'numeric' : 'text'}
-                    placeholder={resultLabels[field].placeholder}
-                    value={session.results?.[field] ?? ''}
-                    onChange={(ev) => actions.setResult(session.id, field, ev.target.value)}
-                  />
-                </label>
-              ))}
-            </div>
-            {day.kind === 'test' && (
-              <p className="muted small">Finishing this test updates your baseline, so every target in the program uses your new numbers.</p>
-            )}
-          </section>
-        </>
-      )}
+      {!day.blocksFirst && cardio}
 
       <section className="card">
         <label>

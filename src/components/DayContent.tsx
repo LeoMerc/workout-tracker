@@ -21,9 +21,11 @@ export function BlockList({
   baseline: Baseline
   onStartTimer?: (blockIdx: number) => void
 }) {
+  if (!day.blocks?.length) return null
+
   return (
     <div className="blocks">
-      {day.blocks?.map((b, i) => (
+      {day.blocks.map((b, i) => (
         <section key={i} className="card block">
           <div className="block-head">
             <h3>{b.title}</h3>
@@ -62,6 +64,7 @@ export function DayContent({ day, baseline }: { day: Day; baseline: Baseline }) 
   const circuit = day.kind === 'circuit'
   return (
     <>
+      {day.blocksFirst && <BlockList day={day} baseline={baseline} />}
       {circuit && <CircuitBanner day={day} />}
       <ol className="exercise-list">
         {day.exercises.map((e) => (
@@ -79,6 +82,7 @@ export function DayContent({ day, baseline }: { day: Day; baseline: Baseline }) 
           </li>
         ))}
       </ol>
+      {!day.blocksFirst && <BlockList day={day} baseline={baseline} />}
     </>
   )
 }

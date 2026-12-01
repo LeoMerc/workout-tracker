@@ -16,7 +16,7 @@ export default defineConfig({
       manifest: {
         name: 'Workout Tracker',
         short_name: 'Workouts',
-        description: 'Track your kettlebell and bike programs.',
+        description: 'Log your strength workouts, cardio, and runs.',
         theme_color: '#0e0f12',
         background_color: '#0e0f12',
         display: 'standalone',
