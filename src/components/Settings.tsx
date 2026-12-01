@@ -29,7 +29,6 @@ export function Settings() {
   return (
     <>
       <header className="page-head">
-        <p className="eyebrow">Settings</p>
         <h1>Settings</h1>
       </header>
 

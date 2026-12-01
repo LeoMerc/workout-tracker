@@ -54,7 +54,7 @@ export default function App() {
         {tab === 'settings' && <Settings />}
       </main>
       <RestTimerBar />
-      <nav className="tabbar">
+      <nav className="tabbar" aria-label="Main">
         {tabs.map((t) => (
           <button
             key={t.id}

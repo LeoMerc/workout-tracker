@@ -4,6 +4,7 @@ import { getProgram, programs } from '../programs'
 import { actions, getProgress, isDayDone, useAppState } from '../store'
 import { DayActions } from './DayActions'
 import { DayContent } from './DayContent'
+import { Icon } from './Icon'
 
 export function ProgramView({ onOpenSession }: { onOpenSession: () => void }) {
   const state = useAppState()
@@ -23,6 +24,7 @@ export function ProgramView({ onOpenSession }: { onOpenSession: () => void }) {
           <button
             key={p.id}
             className={p.id === program.id ? 'active' : ''}
+            aria-pressed={p.id === program.id}
             onClick={() => {
               actions.setActiveProgram(p.id)
               setOpen(null)
@@ -59,14 +61,23 @@ export function ProgramView({ onOpenSession }: { onOpenSession: () => void }) {
             const isNext = progress.week === wi && progress.day === di
             const expanded = open === d.id
             return (
-              <div key={d.id} className={`day-row ${d.kind === 'rest' ? 'rest' : ''}`}>
-                <button className="day-row-head" onClick={() => setOpen(expanded ? null : d.id)}>
-                  <span className={`check ${done ? 'done' : ''}`}>{done ? '✓' : ''}</span>
+              <div key={d.id} className={`day-row ${d.kind === 'rest' ? 'rest' : ''}`} data-next={isNext || undefined}>
+                <button
+                  className="day-row-head"
+                  aria-expanded={expanded}
+                  onClick={() => setOpen(expanded ? null : d.id)}
+                >
+                  <span
+                    className={`check ${done ? 'done' : ''}`}
+                    role={done ? 'img' : undefined}
+                    aria-label={done ? 'Completed' : undefined}
+                  >{done ? '✓' : ''}</span>
                   <span className="day-row-text">
                     <span className="muted small">{dayLabel(d, di)}{d.optional && ' · Optional'}</span>
                     <span>{d.title}</span>
                   </span>
                   {isNext && <span className="badge">Next</span>}
+                  <Icon name="chevron" size={16} className="day-chevron" />
                 </button>
                 {expanded && (
                   <div className="day-row-body">

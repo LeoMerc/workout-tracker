@@ -72,8 +72,8 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
     <main className="page session">
       <header className="session-head">
         <div className="session-head-row">
-          <button className="btn ghost small" onClick={onClose}>‹ Back</button>
-          <span className="muted">{formatDuration(elapsed)}</span>
+          <button className="session-back" onClick={onClose}><Icon name="back" size={17} /> Back</button>
+          <span className="session-elapsed"><Icon name="timer" size={17} /> {formatDuration(elapsed)}</span>
         </div>
         {sets.length > 0 && (
           <div className="session-progress">
@@ -82,10 +82,10 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
           </div>
         )}
       </header>
-      <p className="eyebrow">
-        {program.name} · {weekLabel(program.weeks[session.week], session.week)} · {dayLabel(day, session.day)}
-      </p>
-      <h1>{day.title}</h1>
+      <div className="session-identity">
+        <h1>{day.title}</h1>
+        <p>{program.name} · {weekLabel(program.weeks[session.week], session.week)} · {dayLabel(day, session.day)}</p>
+      </div>
       <SessionPace session={session} />
       {day.video && (
         <p><a href={day.video} target="_blank" rel="noreferrer">▶ Watch the demo video</a></p>
@@ -177,7 +177,7 @@ function SetRow({
   }
   const weight = exercise.bodyweight ? '' : hint?.weight ?? ''
   const value = hint?.value ?? ''
-  const unitLabel = exercise.perSide ? 'reps per side' : valueUnit[exercise.measure]
+  const unitLabel = exercise.perSide ? 'reps/side' : valueUnit[exercise.measure]
   const valueLabel = exercise.measure === 'time' ? 'Seconds' : exercise.perSide ? 'Reps per side' : unitLabel
   const suggested = value || weight
     ? formatSet({ weight, value, done: false }, exercise.measure, unit)
@@ -216,9 +216,11 @@ function SetRow({
           value={set.value}
           onChange={(ev) => onChange({ value: ev.target.value })}
         />
-        <span>{valueLabel}</span>
+        <span>{unitLabel}</span>
       </label>
-      <button className="set-check" onClick={toggle} aria-label={set.done ? 'Mark set incomplete' : 'Mark set done'}>✓</button>
+      <button className="set-check" onClick={toggle} aria-label={set.done ? 'Mark set incomplete' : 'Mark set done'}>
+        <Icon name="check" size={20} />
+      </button>
       {explicitSuggestion && current && suggestedLabel && (
         <button
           className="link small set-use-last"
