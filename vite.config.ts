@@ -11,7 +11,17 @@ export default defineConfig({
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       workbox: {
         importScripts: ['push-handler.js'],
-        navigateFallbackDenylist: [/^\/api\//],
+        // Fetch the current app on launch. The precached shell is available offline.
+        directoryIndex: '',
+        navigateFallback: undefined,
+        runtimeCaching: [{
+          urlPattern: ({ request, url, sameOrigin }) =>
+            sameOrigin && request.mode === 'navigate' && !url.pathname.startsWith('/api/'),
+          handler: 'NetworkOnly',
+          options: {
+            precacheFallback: { fallbackURL: 'index.html' },
+          },
+        }],
       },
       manifest: {
         name: 'Workout Tracker',
