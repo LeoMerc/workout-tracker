@@ -1,6 +1,11 @@
-import { block, buildProgram, ex } from './build'
+import type { Block } from '../types'
+import { buildProgram, ex } from './build'
 
-const inclineTreadmill = block('Cardio', ['15–20 min on the incline treadmill', '2 mph at 10–15% incline'])
+function timedCardio(lines: string[], cardioMinutes: NonNullable<Block['cardioMinutes']>): Block {
+  return { title: 'Cardio', lines, cardioMinutes }
+}
+
+const inclineTreadmill = timedCardio(['15–20 min on the incline treadmill', '2 mph at 10–15% incline'], [15, 20])
 
 export const pushPullLegs = buildProgram({
   id: 'push-pull-legs',
@@ -54,20 +59,20 @@ export const pushPullLegs = buildProgram({
             ex('Glute Bridges', 3, '10-15'),
             ex('Calf Raises', 3, '10-15'),
           ],
-          blocks: [block('Cardio', ['10–15 min at an easy pace', '5–10% treadmill incline'])],
+          blocks: [timedCardio(['10–15 min at an easy pace', '5–10% treadmill incline'], [10, 15])],
           log: ['time'],
         },
         {
           title: 'Cardio + Core',
           kind: 'strength',
           blocksFirst: true,
-          blocks: [block('Cardio', ['25–35 min on an incline treadmill, bike, elliptical, or similar machine'])],
+          blocks: [timedCardio(['25–35 min on an incline treadmill, bike, elliptical, or similar machine'], [25, 35])],
           log: ['time'],
           exercises: [
-            ex('Dead Bugs', 2, '8-10 reps per side'),
-            ex('Bird Dogs', 2, '8-10 reps per side'),
-            ex('Pallof Press', 2, '10-12 reps per side'),
-            ex('Plank', 2, '20-30 sec'),
+            ex('Dead Bugs', 2, '8-10 reps per side', undefined, undefined, { bodyweight: true, perSide: true }),
+            ex('Bird Dogs', 2, '8-10 reps per side', undefined, undefined, { bodyweight: true, perSide: true }),
+            ex('Pallof Press', 2, '10-12 reps per side', undefined, undefined, { perSide: true }),
+            ex('Plank', 2, '20-30 sec', undefined, undefined, { bodyweight: true }),
           ],
         },
       ],

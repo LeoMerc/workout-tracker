@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dayLabel, formatDuration, formatRest, formatSet, formatTarget, valueUnit, weekLabel } from '../format'
 import { getProgram } from '../programs'
 import { actions, lastPerformance, useAppState } from '../store'
 import { restTimer, setTiming } from '../timer'
 import type { Day, Exercise, LogField, Session, SetEntry, Unit } from '../types'
 import { formatSeconds, sessionTiming } from '../workoutStats'
+import { CardioTimer } from './CardioTimer'
 import { BlockList, CircuitBanner } from './DayContent'
+import { Icon } from './Icon'
 import { IntervalTimer } from './IntervalTimer'
 
 const resultLabels: Record<LogField, { label: string; placeholder: string; numeric: boolean }> = {
@@ -20,7 +22,12 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
   const day = program.weeks[session.week].days[session.day]
   const [timerBlock, setTimerBlock] = useState<number | null>(null)
   const elapsed = useElapsed(session.startedAt)
-  const cardio = (
+  const sets = Object.values(session.sets).flat()
+  const setsDone = sets.filter((set) => set.done).length
+  const cardioBlock = day.blocks?.find((block) => block.cardioMinutes)
+  const cardio = cardioBlock?.cardioMinutes ? (
+    <CardioTimer session={session} minutes={cardioBlock.cardioMinutes} guidance={cardioBlock.lines} />
+  ) : (
     <>
       {day.goal && <p className="muted">{day.goal}</p>}
       <BlockList day={day} baseline={state.baseline} onStartTimer={setTimerBlock} />
@@ -63,8 +70,16 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
   return (
     <main className="page session">
       <header className="session-head">
-        <button className="btn ghost small" onClick={onClose}>‹ Back</button>
-        <span className="muted">{formatDuration(elapsed)}</span>
+        <div className="session-head-row">
+          <button className="btn ghost small" onClick={onClose}>‹ Back</button>
+          <span className="muted">{formatDuration(elapsed)}</span>
+        </div>
+        {sets.length > 0 && (
+          <div className="session-progress">
+            <progress className="session-progress-bar" value={setsDone} max={sets.length} aria-label="Sets completed" />
+            <span>{setsDone}/{sets.length} sets</span>
+          </div>
+        )}
       </header>
       <p className="eyebrow">
         {program.name} · {weekLabel(program.weeks[session.week], session.week)} · {dayLabel(day, session.day)}
@@ -77,10 +92,9 @@ export function SessionView({ session, onClose }: { session: Session; onClose: (
 
       {day.blocksFirst && cardio}
 
-      {day.kind === 'strength' &&
-        day.exercises.map((e, i) => (
-          <StrengthExercise key={e.id} session={session} exercise={e} exIdx={i} unit={state.settings.unit} />
-        ))}
+      {day.kind === 'strength' && (
+        <StrengthLog key={session.id} session={session} day={day} unit={state.settings.unit} focused={!!program.repeat} />
+      )}
 
       {day.kind === 'circuit' && <CircuitLog session={session} day={day} unit={state.settings.unit} />}
 
@@ -132,6 +146,8 @@ function SetRow({
   hint,
   exercise,
   unit,
+  explicitSuggestion,
+  current,
   onChange,
   onDone,
 }: {
@@ -140,6 +156,8 @@ function SetRow({
   hint?: SetEntry
   exercise: Exercise
   unit: Unit
+  explicitSuggestion?: boolean
+  current?: boolean
   onChange: (patch: Partial<SetEntry>) => void
   onDone: () => void
 }) {
@@ -149,35 +167,65 @@ function SetRow({
     }
     onChange({
       done: true,
-      weight: set.weight || hint?.weight || '',
-      value: set.value || hint?.value || '',
+      weight: set.weight || (!explicitSuggestion && hint?.weight) || '',
+      value: set.value || (!explicitSuggestion && hint?.value) || '',
       doneAt: Date.now(),
       ...setTiming(),
     })
     onDone()
   }
+  const weight = exercise.bodyweight ? '' : hint?.weight ?? ''
+  const value = hint?.value ?? ''
+  const unitLabel = exercise.perSide ? 'reps per side' : valueUnit[exercise.measure]
+  const valueLabel = exercise.measure === 'time' ? 'Seconds' : exercise.perSide ? 'Reps per side' : unitLabel
+  const suggested = value || weight
+    ? formatSet({ weight, value, done: false }, exercise.measure, unit)
+    : ''
+  const suggestedRepsUnit = weight ? '' : ' reps'
+  const suggestedSide = exercise.perSide ? ' per side' : ''
+  const suggestedLabel = suggested && value && exercise.measure === 'reps'
+    ? `${suggested}${suggestedRepsUnit}${suggestedSide}`
+    : suggested
+
   return (
-    <div className={`set-row ${set.done ? 'done' : ''}`}>
+    <div
+      className={`set-row${set.done ? ' done' : ''}${current ? ' current-set' : ''}${exercise.bodyweight ? ' bodyweight' : ''}`}
+      tabIndex={current ? -1 : undefined}
+      role={current ? 'group' : undefined}
+      aria-label={current ? `Current set ${label}` : undefined}
+    >
       <span className="set-label">{label}</span>
+      {!exercise.bodyweight && (
+        <label className="set-input">
+          <input
+            aria-label={`Weight (${unit})`}
+            inputMode="decimal"
+            placeholder={weight || '—'}
+            value={set.weight}
+            onChange={(ev) => onChange({ weight: ev.target.value })}
+          />
+          <span>{unit}</span>
+        </label>
+      )}
       <label className="set-input">
         <input
-          inputMode="decimal"
-          placeholder={hint?.weight || '—'}
-          value={set.weight}
-          onChange={(ev) => onChange({ weight: ev.target.value })}
-        />
-        <span>{unit}</span>
-      </label>
-      <label className="set-input">
-        <input
+          aria-label={valueLabel}
           inputMode="numeric"
           placeholder={hint?.value || exercise.target.match(/^[\d-]+/)?.[0] || ''}
           value={set.value}
           onChange={(ev) => onChange({ value: ev.target.value })}
         />
-        <span>{valueUnit[exercise.measure]}</span>
+        <span>{valueLabel}</span>
       </label>
-      <button className="set-check" onClick={toggle} aria-label="Mark set done">✓</button>
+      <button className="set-check" onClick={toggle} aria-label={set.done ? 'Mark set incomplete' : 'Mark set done'}>✓</button>
+      {explicitSuggestion && current && suggestedLabel && (
+        <button
+          className="link small set-use-last"
+          onClick={() => onChange({ ...(exercise.bodyweight ? {} : { weight }), value })}
+        >
+          Use {suggestedLabel}
+        </button>
+      )}
       {set.done && <SetTimingLine set={set} />}
     </div>
   )
@@ -216,40 +264,146 @@ function LastTime({ exercise, last, unit }: { exercise: Exercise; last?: SetEntr
   )
 }
 
+function StrengthLog({ session, day, unit, focused }: { session: Session; day: Day; unit: Unit; focused: boolean }) {
+  const [selectedExercise, setSelectedExercise] = useState<number | null>()
+  const exerciseList = useRef<HTMLDivElement>(null)
+  const checkedExercise = useRef<number | null>(null)
+  const pendingExercise = day.exercises.findIndex((_, i) => session.sets[i]?.some((set) => !set.done))
+  const expandedExercise = selectedExercise === undefined ? pendingExercise : selectedExercise
+
+  useEffect(() => {
+    if (checkedExercise.current === null) return
+    const target = exerciseList.current?.querySelector<HTMLElement>('.current-set')
+      ?? exerciseList.current?.querySelectorAll<HTMLButtonElement>('.exercise-toggle')[checkedExercise.current]
+    checkedExercise.current = null
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [session.sets])
+
+  function onSetDone(exerciseIndex: number) {
+    checkedExercise.current = exerciseIndex
+    if (session.sets[exerciseIndex].filter((set) => !set.done).length === 1) {
+      setSelectedExercise(undefined)
+    }
+  }
+
+  const exercises = day.exercises.map((exercise, i) => (
+    <StrengthExercise
+      key={exercise.id}
+      session={session}
+      exercise={exercise}
+      exIdx={i}
+      unit={unit}
+      focused={focused ? {
+        expanded: i === expandedExercise,
+        isCurrent: i === pendingExercise,
+        onToggle: () => setSelectedExercise(i === expandedExercise ? null : i),
+        onSetDone: () => onSetDone(i),
+      } : undefined}
+    />
+  ))
+  return focused ? <div className="strength-log" ref={exerciseList}>{exercises}</div> : exercises
+}
+
+interface ExerciseFocus {
+  expanded: boolean
+  isCurrent: boolean
+  onToggle: () => void
+  onSetDone: () => void
+}
+
 function StrengthExercise({
   session,
   exercise,
   exIdx,
   unit,
+  focused,
 }: {
   session: Session
   exercise: Exercise
   exIdx: number
   unit: Unit
+  focused?: ExerciseFocus
+}) {
+  const sets = session.sets[exIdx] ?? []
+  const title = (
+    <>
+      <span className="ex-name">
+        {exercise.group && <span className="badge">{exercise.group}</span>}
+        {exercise.name}
+      </span>
+      <span className="ex-meta">
+        {formatTarget(exercise, false)}
+        {exercise.rest && <> · Rest {formatRest(exercise.rest)}</>}
+        {exercise.rpe && <> · RPE {exercise.rpe}</>}
+      </span>
+    </>
+  )
+
+  if (!focused) {
+    return (
+      <section className="card exercise">
+        <div className="exercise-heading">{title}</div>
+        <StrengthSets session={session} exercise={exercise} exIdx={exIdx} unit={unit} />
+      </section>
+    )
+  }
+
+  const done = sets.filter((set) => set.done)
+  const complete = sets.length > 0 && done.length === sets.length
+  const summary = done.map((set) => formatSet(set, exercise.measure, unit)).filter(Boolean).join(' · ')
+  return (
+    <section className={`card exercise exercise-focused${focused.isCurrent ? ' current' : ''}${complete ? ' complete' : ''}`}>
+      <button
+        className="exercise-toggle"
+        aria-expanded={focused.expanded}
+        aria-controls={`${exercise.id}-sets`}
+        onClick={focused.onToggle}
+      >
+        <span className="exercise-heading">
+          {title}
+          {complete && !focused.expanded && summary && <span className="exercise-summary">{summary}</span>}
+        </span>
+        <span className="exercise-status">{complete ? '✓ ' : ''}{done.length}/{sets.length}</span>
+        <Icon name="chevron" size={17} className={`exercise-chevron${focused.expanded ? ' open' : ''}`} />
+      </button>
+      {focused.expanded && (
+        <div className="exercise-detail" id={`${exercise.id}-sets`}>
+          <StrengthSets session={session} exercise={exercise} exIdx={exIdx} unit={unit} focused={focused} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+function StrengthSets({
+  session,
+  exercise,
+  exIdx,
+  unit,
+  focused,
+}: {
+  session: Session
+  exercise: Exercise
+  exIdx: number
+  unit: Unit
+  focused?: ExerciseFocus
 }) {
   const state = useAppState()
   const sets = session.sets[exIdx] ?? []
+  const pendingSet = sets.findIndex((set) => !set.done)
   const last = lastPerformance(state, exercise.name, session.id)
   const [showNotes, setShowNotes] = useState(false)
 
   return (
-    <section className="card exercise">
-      <div className="ex-name">
-        {exercise.group && <span className="badge">{exercise.group}</span>}
-        {exercise.name}
-      </div>
-      <div className="ex-meta">
-        {formatTarget(exercise, false)}
-        {exercise.rest && <> · Rest {formatRest(exercise.rest)}</>}
-        {exercise.rpe && <> · RPE {exercise.rpe}</>}
-      </div>
+    <>
       {exercise.notes && (
-        <button className="link small" onClick={() => setShowNotes(!showNotes)}>
+        <button className="link small" onClick={() => setShowNotes((show) => !show)}>
           {showNotes ? 'Hide how-to' : 'How to do it'}
         </button>
       )}
       {showNotes && <p className="ex-notes">{exercise.notes}</p>}
-      <LastTime exercise={exercise} last={last} unit={unit} />
+      {!focused && <LastTime exercise={exercise} last={last} unit={unit} />}
 
       {sets.map((set, i) => (
         <SetRow
@@ -259,8 +413,13 @@ function StrengthExercise({
           hint={suggestion(sets, i, last)}
           exercise={exercise}
           unit={unit}
+          explicitSuggestion={!!focused}
+          current={!!focused && i === pendingSet}
           onChange={(patch) => actions.updateSet(session.id, exIdx, i, patch)}
-          onDone={() => exercise.restSec && restTimer.start(exercise.restSec, `Rest · ${exercise.name}`)}
+          onDone={() => {
+            if (exercise.restSec) restTimer.start(exercise.restSec, `Rest · ${exercise.name}`)
+            focused?.onSetDone()
+          }}
         />
       ))}
       <div className="row">
@@ -269,7 +428,7 @@ function StrengthExercise({
           <button className="btn ghost small" onClick={() => actions.removeSet(session.id, exIdx)}>− Set</button>
         )}
       </div>
-    </section>
+    </>
   )
 }
 

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { formatClock } from './format'
 import { getProgram, programs } from './programs'
 import { resetSetTiming } from './timer'
 import type { AppState, Baseline, DailyEntry, LogField, Run, Session, SetEntry, Unit } from './types'
@@ -77,6 +78,18 @@ function patchSession(id: string, fn: (s: Session) => Session) {
   update((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? fn(x) : x)) }))
 }
 
+function saveCardioTime(session: Session, now: number): Session {
+  const timer = session.cardioTimer
+  if (!timer) return session
+  const elapsed = Math.floor((now - timer.startedAt) / 1000)
+  const seconds = Math.max(0, Math.min(elapsed, timer.targetSeconds))
+  return {
+    ...session,
+    cardioTimer: undefined,
+    results: { ...session.results, time: formatClock(seconds) },
+  }
+}
+
 export function getProgress(s: AppState, programId: string) {
   return s.progress[programId] ?? { week: 0, day: 0 }
 }
@@ -148,10 +161,24 @@ export const actions = {
     patchSession(sessionId, (x) => ({ ...x, results: { ...x.results, [field]: value } }))
   },
 
+  startCardio(sessionId: string, targetSeconds: number) {
+    patchSession(sessionId, (session) => {
+      if (session.finishedAt || session.cardioTimer) return session
+      return { ...session, cardioTimer: { startedAt: Date.now(), targetSeconds } }
+    })
+  },
+
+  stopCardio(sessionId: string, startedAt: number) {
+    patchSession(sessionId, (session) =>
+      session.cardioTimer?.startedAt === startedAt ? saveCardioTime(session, Date.now()) : session,
+    )
+  },
+
   finishSession(sessionId: string) {
     update((s) => {
       const session = s.sessions.find((x) => x.id === sessionId)
       if (!session) return s
+      const finishedAt = Date.now()
       const day = getProgram(session.programId).weeks[session.week].days[session.day]
       let baseline = s.baseline
       if (day.kind === 'test') {
@@ -166,7 +193,7 @@ export const actions = {
       return {
         ...s,
         baseline,
-        sessions: s.sessions.map((x) => (x.id === sessionId ? { ...x, finishedAt: Date.now() } : x)),
+        sessions: s.sessions.map((x) => (x.id === sessionId ? { ...saveCardioTime(x, finishedAt), finishedAt } : x)),
         activeSessionId: undefined,
         progress: {
           ...s.progress,

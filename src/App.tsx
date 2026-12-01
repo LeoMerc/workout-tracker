@@ -56,7 +56,12 @@ export default function App() {
       <RestTimerBar />
       <nav className="tabbar">
         {tabs.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+          <button
+            key={t.id}
+            className={tab === t.id ? 'active' : ''}
+            aria-current={tab === t.id ? 'page' : undefined}
+            onClick={() => setTab(t.id)}
+          >
             <span className="tab-icon"><Icon name={t.icon} size={22} /></span>
             <span className="tab-label">{t.label}</span>
           </button>

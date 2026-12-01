@@ -5,7 +5,7 @@ import { getProgram } from '../programs'
 import { getProgress, isDayDone, useAppState } from '../store'
 import { latest, trendChange } from '../trends'
 import { fmtMiles, formatPace, paceOf, weekStart as runWeekStart, runsBetween, sortRuns, totals } from '../runs'
-import type { Day, Program, Tab, TrackView } from '../types'
+import type { Baseline, Day, Program, Tab, TrackView } from '../types'
 import { BaselineCard } from './BaselineCard'
 import { Ring } from './Charts'
 import { DailyLog } from './DailyLog'
@@ -19,6 +19,13 @@ function greeting(now: Date) {
 }
 
 const isBike = (p: Program) => p.id.startsWith('bike')
+
+const routineDays = [
+  { label: 'Push', tone: 'push' },
+  { label: 'Pull', tone: 'pull' },
+  { label: 'Legs', tone: 'legs' },
+  { label: 'Cardio + Core', tone: 'core' },
+]
 
 function dayMeta(day: Day): string {
   if (day.kind === 'rest') return 'Recovery'
@@ -46,7 +53,8 @@ export function Today({ onOpenSession, onGoTo }: {
   const workoutDays = program.weeks.flatMap((w, wi) =>
     w.days.map((d, di) => ({ d, wi, di })).filter(({ d }) => d.kind !== 'rest'),
   )
-  const doneCount = workoutDays.filter(({ wi, di }) => isDayDone(state, program.id, wi, di)).length
+  const doneDays = workoutDays.filter(({ wi, di }) => isDayDone(state, program.id, wi, di))
+  const doneCount = doneDays.length
   const allDone = doneCount === workoutDays.length
 
   const today = todayKey()
@@ -85,7 +93,7 @@ export function Today({ onOpenSession, onGoTo }: {
         </button>
       )}
 
-      <section className={`hero ${isBike(program) ? 'bike' : 'kb'} ${dayDef.kind === 'rest' ? 'rest' : ''}`}>
+      <section className={`hero${dayDef.kind === 'rest' ? ' rest' : ''}`}>
         <div className="hero-top">
           <span className="hero-icon"><Icon name={isBike(program) ? 'bike' : 'dumbbell'} size={20} /></span>
           <span className="hero-program">{program.name}</span>
@@ -104,7 +112,17 @@ export function Today({ onOpenSession, onGoTo }: {
         </div>
       </section>
 
-      {dayDef.kind !== 'rest' && (
+      {program.id === 'push-pull-legs' ? (
+        <WeeklyRoutine
+          programId={program.id}
+          week={week}
+          days={weekDef.days}
+          nextDay={day}
+          doneDays={doneDays.filter(({ wi }) => wi === week).map(({ di }) => di)}
+          baseline={state.baseline}
+          onOpenSession={onOpenSession}
+        />
+      ) : dayDef.kind !== 'rest' && (
         <details className="card preview">
           <summary>
             <span>See the workout</span>
@@ -125,7 +143,7 @@ export function Today({ onOpenSession, onGoTo }: {
           </span>
         </button>
         <button className="tile steps" onClick={() => onGoTo('track', 'body')}>
-          <Ring value={steps} max={stepGoal} size={58} stroke={7} color="var(--steps)">
+          <Ring value={steps} max={stepGoal} size={44} stroke={5} color="var(--steps)">
             <Icon name="steps" size={16} />
           </Ring>
           <span className="tile-text">
@@ -157,5 +175,72 @@ export function Today({ onOpenSession, onGoTo }: {
 
       {program.usesBaseline && <BaselineCard />}
     </>
+  )
+}
+
+function WeeklyRoutine({
+  programId,
+  week,
+  days,
+  nextDay,
+  doneDays,
+  baseline,
+  onOpenSession,
+}: {
+  programId: string
+  week: number
+  days: Day[]
+  nextDay: number
+  doneDays: number[]
+  baseline: Baseline
+  onOpenSession: () => void
+}) {
+  const [selectedDay, setSelectedDay] = useState<number | null>(null)
+  const preview = selectedDay === null ? undefined : days[selectedDay]
+
+  return (
+    <section className="card weekly-routine" aria-labelledby="weekly-routine-heading">
+      <div className="weekly-routine-head">
+        <h2 id="weekly-routine-heading">Weekly routine</h2>
+      </div>
+      <div className="weekly-routine-days">
+        {days.map((workout, index) => {
+          const { label, tone } = routineDays[index] ?? { label: workout.title }
+          const next = index === nextDay
+          const done = doneDays.includes(index)
+          const status = [next && 'Next', done && 'Done'].filter(Boolean).join(' · ')
+          return (
+            <button
+              type="button"
+              className="weekly-routine-day"
+              key={workout.id}
+              data-tone={tone}
+              data-next={next || undefined}
+              data-done={done || undefined}
+              aria-controls="weekly-routine-preview"
+              aria-expanded={selectedDay === index}
+              onClick={() => setSelectedDay(selectedDay === index ? null : index)}
+            >
+              <span className="weekly-routine-dot" aria-hidden="true" />
+              <span className="weekly-routine-label">{label}</span>
+              {status && <span className="weekly-routine-status">{status}</span>}
+            </button>
+          )
+        })}
+      </div>
+      <div id="weekly-routine-preview" className={preview ? 'weekly-routine-preview' : undefined} hidden={!preview}>
+        {preview && selectedDay !== null && (
+          <>
+            <div className="weekly-routine-preview-head">
+              <h3>{preview.title}</h3>
+            </div>
+            <DayContent day={preview} baseline={baseline} />
+            {selectedDay !== nextDay && (
+              <DayActions programId={programId} week={week} dayIdx={selectedDay} day={preview} onOpenSession={onOpenSession} />
+            )}
+          </>
+        )}
+      </div>
+    </section>
   )
 }

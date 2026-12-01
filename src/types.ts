@@ -8,6 +8,8 @@ export interface Exercise {
   /** Human-readable target, e.g. "8-10", "6-8 each side", "45-60 sec". */
   target: string
   measure: Measure
+  bodyweight?: boolean
+  perSide?: boolean
   /** Rest as written in the plan, e.g. "45-60" or "20 before A2". */
   rest?: string
   /** Rest used by the timer, in seconds. */
@@ -30,6 +32,8 @@ export interface Segment {
 export interface Block {
   title: string
   lines: string[]
+  /** Range of selectable durations for steady cardio, in minutes. */
+  cardioMinutes?: readonly [minimum: number, maximum: number]
   /** If present, the block can be run with the interval timer. */
   rounds?: number
   segments?: Segment[]
@@ -105,6 +109,7 @@ export interface Session {
   sets: Record<number, SetEntry[]>
   /** Cardio results, keyed by LogField. */
   results?: Partial<Record<LogField, string>>
+  cardioTimer?: { startedAt: number; targetSeconds: number }
   skipped?: boolean
   note?: string
 }

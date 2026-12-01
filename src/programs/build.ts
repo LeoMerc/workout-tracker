@@ -9,6 +9,8 @@ interface ExOptions {
   notes?: string
   group?: string
   measure?: Measure
+  bodyweight?: boolean
+  perSide?: boolean
 }
 
 /** Upper bound of the first number range in a rest string: "45-60" -> 60, "20-30 before A2" -> 30. */
