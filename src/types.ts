@@ -47,6 +47,8 @@ export type DayKind = 'strength' | 'circuit' | 'cardio' | 'test' | 'rest'
 
 export interface Day {
   id: string
+  /** Increment when the exercise order changes for a day with existing logs. */
+  revision?: number
   /** Shown instead of "Day N", e.g. "Day 8" for calendar-style programs. */
   label?: string
   title: string
@@ -103,6 +105,8 @@ export interface Session {
   programId: string
   week: number
   day: number
+  /** Day definition used when the session's positional set list was initialized. */
+  dayRevision?: number
   startedAt: number
   finishedAt?: number
   /** Keyed by exercise index within the day. */

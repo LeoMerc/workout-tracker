@@ -1,11 +1,12 @@
 import type { Block } from '../types'
-import { buildProgram, ex } from './build'
+import { buildExercises, buildProgram, ex } from './build'
 
 function timedCardio(lines: string[], cardioMinutes: NonNullable<Block['cardioMinutes']>): Block {
   return { title: 'Cardio', lines, cardioMinutes }
 }
 
 const inclineTreadmill = timedCardio(['15–20 min on the incline treadmill', '2 mph at 10–15% incline'], [15, 20])
+const bodyweight = { bodyweight: true }
 
 export const pushPullLegs = buildProgram({
   id: 'push-pull-legs',
@@ -65,17 +66,32 @@ export const pushPullLegs = buildProgram({
         {
           title: 'Cardio + Core',
           kind: 'strength',
+          revision: 2,
           blocksFirst: true,
           blocks: [timedCardio(['25–35 min on an incline treadmill, bike, elliptical, or similar machine'], [25, 35])],
           log: ['time'],
           exercises: [
-            ex('Dead Bugs', 2, '8-10 reps per side', undefined, undefined, { bodyweight: true, perSide: true }),
-            ex('Bird Dogs', 2, '8-10 reps per side', undefined, undefined, { bodyweight: true, perSide: true }),
-            ex('Pallof Press', 2, '10-12 reps per side', undefined, undefined, { perSide: true }),
-            ex('Plank', 2, '20-30 sec', undefined, undefined, { bodyweight: true }),
+            ex('Plank', 1, '20-30 sec', undefined, undefined, bodyweight),
+            ex('Side Plank (Left)', 1, '20-30 sec', undefined, undefined, bodyweight),
+            ex('Side Plank (Right)', 1, '20-30 sec', undefined, undefined, bodyweight),
+            ex('Leg Raises', 3, '10-15', undefined, undefined, bodyweight),
           ],
         },
       ],
     },
   ],
 })
+
+const coreDay = pushPullLegs.weeks[0].days[3]
+
+/** Original ordering for sessions saved before Day 4 was revised. */
+export const originalCoreDay = {
+  ...coreDay,
+  revision: undefined,
+  exercises: buildExercises(coreDay.id, [
+    ex('Dead Bugs', 2, '8-10 reps per side', undefined, undefined, { bodyweight: true, perSide: true }),
+    ex('Bird Dogs', 2, '8-10 reps per side', undefined, undefined, { bodyweight: true, perSide: true }),
+    ex('Pallof Press', 2, '10-12 reps per side', undefined, undefined, { perSide: true }),
+    ex('Plank', 2, '20-30 sec', undefined, undefined, bodyweight),
+  ]),
+}

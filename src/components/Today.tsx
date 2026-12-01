@@ -1,24 +1,17 @@
 import { useState } from 'react'
 import { addDays, toKey, todayKey } from '../dates'
 import { blockDuration, dayLabel, plural, weekLabel } from '../format'
-import { getProgram } from '../programs'
+import { getProgram, getSessionDay } from '../programs'
 import { getProgress, isDayDone, useAppState } from '../store'
 import { latest, trendChange } from '../trends'
 import { fmtMiles, formatPace, paceOf, weekStart as runWeekStart, runsBetween, sortRuns, totals } from '../runs'
-import type { Baseline, Day, Program, Tab, TrackView } from '../types'
+import type { Baseline, Day, Tab, TrackView } from '../types'
 import { BaselineCard } from './BaselineCard'
 import { Ring } from './Charts'
 import { DailyLog } from './DailyLog'
 import { DayActions } from './DayActions'
 import { DayContent } from './DayContent'
 import { Icon } from './Icon'
-
-function greeting(now: Date) {
-  const h = now.getHours()
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
-}
-
-const isBike = (p: Program) => p.id.startsWith('bike')
 
 const routineDays = [
   { label: 'Push', tone: 'push' },
@@ -45,10 +38,11 @@ export function Today({ onOpenSession, onGoTo }: {
   const { week, day } = getProgress(state, program.id)
   const weekDef = program.weeks[week]
   const dayDef = weekDef.days[day]
+  const isWeeklyRoutine = program.id === 'push-pull-legs'
 
   const active = state.sessions.find((s) => s.id === state.activeSessionId && !s.finishedAt)
   const activeProgram = active && getProgram(active.programId)
-  const activeDay = active && activeProgram?.weeks[active.week].days[active.day]
+  const activeDay = active && getSessionDay(active)
 
   const workoutDays = program.weeks.flatMap((w, wi) =>
     w.days.map((d, di) => ({ d, wi, di })).filter(({ d }) => d.kind !== 'rest'),
@@ -76,10 +70,10 @@ export function Today({ onOpenSession, onGoTo }: {
   return (
     <>
       <header className="page-head">
-        <p className="eyebrow">
+        <h1>Today</h1>
+        <p className="today-date">
           {now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
         </p>
-        <h1>{greeting(now)}</h1>
       </header>
 
       {active && activeDay && (
@@ -93,26 +87,21 @@ export function Today({ onOpenSession, onGoTo }: {
         </button>
       )}
 
-      <section className={`hero${dayDef.kind === 'rest' ? ' rest' : ''}`}>
+      <section className="hero">
         <div className="hero-top">
-          <span className="hero-icon"><Icon name={isBike(program) ? 'bike' : 'dumbbell'} size={20} /></span>
-          <span className="hero-program">{program.name}</span>
-          {dayDef.optional && <span className="badge light">Optional</span>}
+          <p className="hero-eyebrow">Up next · {!isWeeklyRoutine && `${weekLabel(weekDef, week)} · `}{dayLabel(dayDef, day)}</p>
+          {dayDef.optional && <span className="muted small">Optional</span>}
         </div>
-        <p className="hero-eyebrow">Up next · {weekLabel(weekDef, week)} · {dayLabel(dayDef, day)}</p>
         <h2 className="hero-title">{dayDef.title}</h2>
-        <p className="hero-meta">{dayMeta(dayDef)}</p>
-        {allDone && <p className="hero-meta">You finished every workout in this program. 🎉</p>}
-        <div className="hero-actions">
+        <p className="hero-meta">{program.name} · {dayMeta(dayDef)}</p>
+        {allDone && <p className="hero-meta">You finished every workout in this program.</p>}
+        <div className="hero-footer">
           <DayActions programId={program.id} week={week} dayIdx={day} day={dayDef} onOpenSession={onOpenSession} />
-        </div>
-        <div className="hero-progress">
-          <div className="hero-bar"><div style={{ width: `${(doneCount / workoutDays.length) * 100}%` }} /></div>
-          <span>{doneCount}/{workoutDays.length}</span>
+          <span className="hero-progress">{doneCount} of {workoutDays.length} complete</span>
         </div>
       </section>
 
-      {program.id === 'push-pull-legs' ? (
+      {isWeeklyRoutine ? (
         <WeeklyRoutine
           programId={program.id}
           week={week}
@@ -199,7 +188,7 @@ function WeeklyRoutine({
   const preview = selectedDay === null ? undefined : days[selectedDay]
 
   return (
-    <section className="card weekly-routine" aria-labelledby="weekly-routine-heading">
+    <section className="weekly-routine" aria-labelledby="weekly-routine-heading">
       <div className="weekly-routine-head">
         <h2 id="weekly-routine-heading">Weekly routine</h2>
       </div>
@@ -215,7 +204,6 @@ function WeeklyRoutine({
               className="weekly-routine-day"
               key={workout.id}
               data-tone={tone}
-              data-next={next || undefined}
               data-done={done || undefined}
               aria-controls="weekly-routine-preview"
               aria-expanded={selectedDay === index}

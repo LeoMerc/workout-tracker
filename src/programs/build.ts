@@ -99,6 +99,15 @@ export function restDay(label: string): DayDraft {
   return { label, title: 'Rest day', kind: 'rest' }
 }
 
+export function buildExercises(dayId: string, exercises: ExerciseDraft[]): Exercise[] {
+  return exercises.map((exercise, i) => ({
+    ...exercise,
+    id: `${dayId}-e${i + 1}`,
+    measure: exercise.measure ?? inferMeasure(exercise.target),
+    restSec: parseRestSeconds(exercise.rest),
+  }))
+}
+
 export function buildProgram(draft: ProgramDraft): Program {
   return {
     ...draft,
@@ -112,12 +121,7 @@ export function buildProgram(draft: ProgramDraft): Program {
             ...day,
             id: dayId,
             roundRestSec: parseRestSeconds(day.roundRest),
-            exercises: (day.exercises ?? []).map((e, i) => ({
-              ...e,
-              id: `${dayId}-e${i + 1}`,
-              measure: e.measure ?? inferMeasure(e.target),
-              restSec: parseRestSeconds(e.rest),
-            })),
+            exercises: buildExercises(dayId, day.exercises ?? []),
           }
         }),
       }

@@ -1,4 +1,4 @@
-import { getProgram } from './programs'
+import { getSessionDay } from './programs'
 import { finishedSessions } from './store'
 import type { AppState, Exercise, Session, SetEntry } from './types'
 
@@ -53,7 +53,7 @@ export function exerciseHistories(state: AppState): ExerciseHistory[] {
   const byName = new Map<string, ExerciseHistory>()
   for (const session of finishedSessions(state)) {
     if (session.skipped) continue
-    const day = getProgram(session.programId).weeks[session.week]?.days[session.day]
+    const day = getSessionDay(session)
     if (!day) continue
     day.exercises.forEach((exercise, i) => {
       const sets = doneSets(session.sets[i])

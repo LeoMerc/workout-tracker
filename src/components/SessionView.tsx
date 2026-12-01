@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { dayLabel, formatDuration, formatRest, formatSet, formatTarget, valueUnit, weekLabel } from '../format'
-import { getProgram } from '../programs'
+import { getProgram, getSessionDay } from '../programs'
 import { actions, lastPerformance, useAppState } from '../store'
 import { restTimer, setTiming } from '../timer'
 import type { Day, Exercise, LogField, Session, SetEntry, Unit } from '../types'
@@ -19,9 +19,10 @@ const resultLabels: Record<LogField, { label: string; placeholder: string; numer
 export function SessionView({ session, onClose }: { session: Session; onClose: () => void }) {
   const state = useAppState()
   const program = getProgram(session.programId)
-  const day = program.weeks[session.week].days[session.day]
+  const day = getSessionDay(session)
   const [timerBlock, setTimerBlock] = useState<number | null>(null)
   const elapsed = useElapsed(session.startedAt)
+  if (!day) return <button className="btn ghost small" onClick={onClose}>‹ Back</button>
   const sets = Object.values(session.sets).flat()
   const setsDone = sets.filter((set) => set.done).length
   const cardioBlock = day.blocks?.find((block) => block.cardioMinutes)

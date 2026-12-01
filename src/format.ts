@@ -19,7 +19,7 @@ export function formatSet(set: SetEntry, measure: Measure, unit: Unit): string {
 
 export function formatTarget(e: Exercise, circuit: boolean): string {
   const target = e.measure === 'reps' && !/[a-z]/i.test(e.target) ? `${e.target} reps` : e.target
-  return circuit ? target : `${e.sets} sets × ${target}`
+  return circuit ? target : `${plural(e.sets, 'set')} × ${target}`
 }
 
 export function formatRest(rest: string): string {

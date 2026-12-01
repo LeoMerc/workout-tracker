@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { formatClock } from './format'
-import { getProgram, programs } from './programs'
+import { getProgram, getSessionDay, programs } from './programs'
 import { resetSetTiming } from './timer'
 import type { AppState, Baseline, DailyEntry, LogField, Run, Session, SetEntry, Unit } from './types'
 
@@ -115,6 +115,7 @@ export const actions = {
       programId,
       week,
       day,
+      dayRevision: dayDef.revision,
       startedAt: Date.now(),
       sets: Object.fromEntries(
         dayDef.exercises.map((e, i) => [i, Array.from({ length: e.sets }, emptySet)]),
@@ -179,9 +180,9 @@ export const actions = {
       const session = s.sessions.find((x) => x.id === sessionId)
       if (!session) return s
       const finishedAt = Date.now()
-      const day = getProgram(session.programId).weeks[session.week].days[session.day]
+      const day = getSessionDay(session)
       let baseline = s.baseline
-      if (day.kind === 'test') {
+      if (day?.kind === 'test') {
         const cal = Number(session.results?.cal)
         const rpm = Number(session.results?.rpm)
         baseline = {
@@ -295,7 +296,7 @@ export function isDayDone(s: AppState, programId: string, week: number, day: num
 export function lastPerformance(s: AppState, exerciseName: string, excludeId?: string): SetEntry[] | undefined {
   for (const session of finishedSessions(s)) {
     if (session.id === excludeId) continue
-    const day = getProgram(session.programId).weeks[session.week]?.days[session.day]
+    const day = getSessionDay(session)
     if (!day) continue
     const idx = day.exercises.findIndex((e) => e.name === exerciseName)
     if (idx === -1) continue
