@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { formatClock } from './format'
 import { getProgram, getSessionDay, programs } from './programs'
+import { nextEquipment } from './programs/workoutChoices'
 import { resetSetTiming } from './timer'
-import type { AppState, Baseline, DailyEntry, LogField, Run, Session, SetEntry, Unit } from './types'
+import type { AppState, Baseline, DailyEntry, Exercise, LogField, Run, Session, SetEntry, Unit } from './types'
 
 const STORAGE_KEY = 'workout-tracker:v1'
 
@@ -103,7 +104,7 @@ export function nextPosition(programId: string, week: number, day: number) {
 }
 
 export const actions = {
-  startSession(programId: string, week: number, day: number): string {
+  startSession(programId: string, week: number, day: number, exercises?: Exercise[]): string {
     const active = state.sessions.find((x) => x.id === state.activeSessionId && !x.finishedAt)
     if (active && active.programId === programId && active.week === week && active.day === day) {
       return active.id
@@ -116,9 +117,10 @@ export const actions = {
       week,
       day,
       dayRevision: dayDef.revision,
+      exercises,
       startedAt: Date.now(),
       sets: Object.fromEntries(
-        dayDef.exercises.map((e, i) => [i, Array.from({ length: e.sets }, emptySet)]),
+        (exercises ?? dayDef.exercises).map((e, i) => [i, Array.from({ length: e.sets }, emptySet)]),
       ),
     }
     update((s) => ({
@@ -128,6 +130,33 @@ export const actions = {
       activeSessionId: session.id,
     }))
     return session.id
+  },
+
+  swapEquipment(sessionId: string, index: number) {
+    patchSession(sessionId, (session) => {
+      const exercises = getSessionDay(session)?.exercises
+      const current = exercises?.[index]
+      if (!exercises || !current || session.finishedAt) return session
+      const swap = nextEquipment(current)
+      const sets = session.sets[index] ?? []
+      const completed = sets.filter((set) => set.done)
+      const pendingCount = sets.length - completed.length
+      if (!swap || !pendingCount) return session
+
+      const rows = exercises.map((exercise, i) => ({ exercise, sets: session.sets[i] ?? [] }))
+      const replacement = {
+        exercise: { ...swap.exercise, sets: pendingCount },
+        sets: Array.from({ length: pendingCount }, emptySet),
+      }
+      const previous = { exercise: { ...current, sets: completed.length }, sets: completed }
+      rows.splice(index, 1, ...(completed.length ? [previous, replacement] : [replacement]))
+
+      return {
+        ...session,
+        exercises: rows.map((row) => row.exercise),
+        sets: Object.fromEntries(rows.map((row, i) => [i, row.sets])),
+      }
+    })
   },
 
   updateSet(sessionId: string, exIdx: number, setIdx: number, patch: Partial<SetEntry>) {
@@ -298,9 +327,9 @@ export function lastPerformance(s: AppState, exerciseName: string, excludeId?: s
     if (session.id === excludeId) continue
     const day = getSessionDay(session)
     if (!day) continue
-    const idx = day.exercises.findIndex((e) => e.name === exerciseName)
-    if (idx === -1) continue
-    const done = (session.sets[idx] ?? []).filter((x) => x.done && (x.weight || x.value))
+    const done = day.exercises.flatMap((exercise, i) =>
+      exercise.name === exerciseName ? (session.sets[i] ?? []).filter((set) => set.done && (set.weight || set.value)) : [],
+    )
     if (done.length) return done
   }
   return undefined

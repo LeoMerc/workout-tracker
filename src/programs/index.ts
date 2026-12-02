@@ -11,6 +11,6 @@ export function getProgram(id: string): Program {
 
 export function getSessionDay(session: Session): Day | undefined {
   const day = getProgram(session.programId).weeks[session.week]?.days[session.day]
-  if (session.dayRevision === undefined && day?.id === originalCoreDay.id) return originalCoreDay
-  return day
+  if (!session.exercises && session.dayRevision === undefined && day?.id === originalCoreDay.id) return originalCoreDay
+  return day && session.exercises ? { ...day, exercises: session.exercises } : day
 }

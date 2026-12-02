@@ -60,7 +60,9 @@ export function exerciseHistories(state: AppState): ExerciseHistory[] {
       if (!sets.length) return
       let h = byName.get(exercise.name)
       if (!h) byName.set(exercise.name, (h = { name: exercise.name, exercise, logs: [] }))
-      h.logs.push({ session, sets })
+      const previous = h.logs.at(-1)
+      if (previous?.session.id === session.id) previous.sets.push(...sets)
+      else h.logs.push({ session, sets })
     })
   }
   return [...byName.values()]

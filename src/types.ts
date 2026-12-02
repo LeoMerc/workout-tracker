@@ -9,6 +9,7 @@ export interface Exercise {
   target: string
   measure: Measure
   bodyweight?: boolean
+  assisted?: boolean
   perSide?: boolean
   /** Rest as written in the plan, e.g. "45-60" or "20 before A2". */
   rest?: string
@@ -109,7 +110,9 @@ export interface Session {
   dayRevision?: number
   startedAt: number
   finishedAt?: number
-  /** Keyed by exercise index within the day. */
+  /** Exercise selection and variants saved for this session. */
+  exercises?: Exercise[]
+  /** Keyed by exercise index within the session workout. */
   sets: Record<number, SetEntry[]>
   /** Cardio results, keyed by LogField. */
   results?: Partial<Record<LogField, string>>

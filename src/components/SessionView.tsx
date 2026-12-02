@@ -9,6 +9,7 @@ import { CardioTimer } from './CardioTimer'
 import { BlockList, CircuitBanner } from './DayContent'
 import { Icon } from './Icon'
 import { IntervalTimer } from './IntervalTimer'
+import { EquipmentSwap } from './WorkoutPicker'
 
 const resultLabels: Record<LogField, { label: string; placeholder: string; numeric: boolean }> = {
   cal: { label: 'Total calories', placeholder: 'e.g. 180', numeric: true },
@@ -199,7 +200,7 @@ function SetRow({
       {!exercise.bodyweight && (
         <label className="set-input">
           <input
-            aria-label={`Weight (${unit})`}
+            aria-label={`${exercise.assisted ? 'Assistance' : 'Weight'} (${unit})`}
             inputMode="decimal"
             placeholder={weight || '—'}
             value={set.weight}
@@ -292,7 +293,7 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
 
   const exercises = day.exercises.map((exercise, i) => (
     <StrengthExercise
-      key={exercise.id}
+      key={`${exercise.id}-${i}-${exercise.name}`}
       session={session}
       exercise={exercise}
       exIdx={i}
@@ -302,6 +303,13 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
         isCurrent: i === pendingExercise,
         onToggle: () => setSelectedExercise(i === expandedExercise ? null : i),
         onSetDone: () => onSetDone(i),
+        onSwap: () => {
+          const sets = session.sets[i] ?? []
+          if (sets.some((set) => !set.done && (set.weight || set.value))
+            && !confirm('Swap equipment and clear entered values for unfinished sets?')) return
+          actions.swapEquipment(session.id, i)
+          setSelectedExercise(sets.some((set) => set.done) ? i + 1 : i)
+        },
       } : undefined}
     />
   ))
@@ -313,6 +321,7 @@ interface ExerciseFocus {
   isCurrent: boolean
   onToggle: () => void
   onSetDone: () => void
+  onSwap: () => void
 }
 
 function StrengthExercise({
@@ -360,7 +369,7 @@ function StrengthExercise({
       <button
         className="exercise-toggle"
         aria-expanded={focused.expanded}
-        aria-controls={`${exercise.id}-sets`}
+        aria-controls={`${exercise.id}-${exIdx}-sets`}
         onClick={focused.onToggle}
       >
         <span className="exercise-heading">
@@ -371,7 +380,7 @@ function StrengthExercise({
         <Icon name="chevron" size={17} className={`exercise-chevron${focused.expanded ? ' open' : ''}`} />
       </button>
       {focused.expanded && (
-        <div className="exercise-detail" id={`${exercise.id}-sets`}>
+        <div className="exercise-detail" id={`${exercise.id}-${exIdx}-sets`}>
           <StrengthSets session={session} exercise={exercise} exIdx={exIdx} unit={unit} focused={focused} />
         </div>
       )}
@@ -406,6 +415,8 @@ function StrengthSets({
         </button>
       )}
       {showNotes && <p className="ex-notes">{exercise.notes}</p>}
+      {exercise.assisted && <p className="muted small">Enter the amount of assistance.</p>}
+      {focused && pendingSet >= 0 && <EquipmentSwap exercise={exercise} onSwap={focused.onSwap} />}
       {!focused && <LastTime exercise={exercise} last={last} unit={unit} />}
 
       {sets.map((set, i) => (

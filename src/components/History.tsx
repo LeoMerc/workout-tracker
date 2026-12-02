@@ -110,11 +110,11 @@ function ExerciseTable({ history, unit }: { history: ExerciseHistory; unit: Unit
   const rows = all ? logs : logs.slice(0, ROWS)
   const cols = Math.max(...rows.map((l) => l.sets.length))
   const allSets = logs.flatMap((l) => l.sets)
-  const best = bestSet(allSets)
-  const bestW = topWeight(allSets)
+  const best = exercise.assisted ? undefined : bestSet(allSets)
+  const bestW = exercise.assisted ? undefined : topWeight(allSets)
   const first = topWeight(logs.at(-1)!.sets)
   const last = topWeight(logs[0].sets)
-  const gain = first !== undefined && last !== undefined && logs.length > 1 ? last - first : undefined
+  const gain = !exercise.assisted && first !== undefined && last !== undefined && logs.length > 1 ? last - first : undefined
   const hasTiming = logs.some((l) => timingOf(l.sets).avgSet !== undefined)
   const valueLabel = exercise.measure === 'reps' ? 'reps' : exercise.measure === 'time' ? 'sec' : 'yd'
 
@@ -149,7 +149,7 @@ function ExerciseTable({ history, unit }: { history: ExerciseHistory; unit: Unit
             {rows.map((log, r) => {
               const top = topWeight(log.sets)
               const prevTop = logs[r + 1] ? topWeight(logs[r + 1].sets) : undefined
-              const dir = top !== undefined && prevTop !== undefined ? Math.sign(top - prevTop) : 0
+              const dir = !exercise.assisted && top !== undefined && prevTop !== undefined ? Math.sign(top - prevTop) : 0
               const t = timingOf(log.sets)
               return (
                 <tr key={log.session.id}>
@@ -177,7 +177,9 @@ function ExerciseTable({ history, unit }: { history: ExerciseHistory; unit: Unit
       </div>
       <div className="table-foot">
         <span className="muted small">
-          {unit} × {valueLabel} · <span className="best-key">highlighted</span> = your heaviest
+          {exercise.assisted ? `Assistance (${unit}) × ${valueLabel}` : (
+            <>{unit} × {valueLabel} · <span className="best-key">highlighted</span> = your heaviest</>
+          )}
         </span>
         {logs.length > ROWS && (
           <button className="link small" onClick={() => setAll(!all)}>
@@ -271,7 +273,7 @@ function WorkoutCard({ session, unit }: { session: Session; unit: Unit }) {
   const mixedWorkout = day.exercises.length > 0 && !!day.blocks?.length
   const labels = mixedWorkout ? { ...resultNames, time: 'Cardio time' } : resultNames
   const t = sessionTiming(session)
-  const totalVolume = logged.reduce((n, x) => n + volume(x.sets), 0)
+  const totalVolume = logged.reduce((n, x) => n + (x.e.assisted ? 0 : volume(x.sets)), 0)
 
   return (
     <section className="card history-item">
@@ -307,8 +309,8 @@ function WorkoutCard({ session, unit }: { session: Session; unit: Unit }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {logged.map(({ e, sets }) => (
-                    <tr key={e.id}>
+                  {logged.map(({ e, sets }, index) => (
+                    <tr key={`${e.id}-${index}`}>
                       <th className="sticky ex-cell">{e.name}</th>
                       {Array.from({ length: cols }, (_, i) => (
                         <SetCell key={i} set={sets[i]} measure={e.measure} />
