@@ -271,6 +271,7 @@ function LastTime({ exercise, last, unit }: { exercise: Exercise; last?: SetEntr
 
 function StrengthLog({ session, day, unit, focused }: { session: Session; day: Day; unit: Unit; focused: boolean }) {
   const [selectedExercise, setSelectedExercise] = useState<number | null>()
+  const [linkEditor, setLinkEditor] = useState<number | null>(null)
   const exerciseList = useRef<HTMLDivElement>(null)
   const checkedExercise = useRef<number | null>(null)
   const pairs = session.supersets ?? []
@@ -331,18 +332,27 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
         isCurrent: i === pendingExercise,
         onToggle: () => setSelectedExercise(i === expandedExercise ? null : i),
         onSetDone: () => onSetDone(i),
-        supersetOptions: partnerOf(i) === undefined ? day.exercises.flatMap((candidate, index) =>
+        linkedExercise: day.exercises[partnerOf(i) ?? -1]?.name,
+        linkEditorOpen: linkEditor === i,
+        onToggleLink: () => setLinkEditor(linkEditor === i ? null : i),
+        supersetOptions: hasPending(i) && partnerOf(i) === undefined ? day.exercises.flatMap((candidate, index) =>
           index !== i && partnerOf(index) === undefined && hasPending(index) ? [{ index, name: candidate.name }] : [],
         ) : [],
         onLink: (partner) => {
           actions.linkSuperset(session.id, i, partner)
           setSelectedExercise(i)
+          setLinkEditor(null)
+        },
+        onUnlink: () => {
+          actions.unlinkSuperset(session.id, i)
+          setLinkEditor(null)
         },
         onSwap: (replacement) => {
           const sets = session.sets[i] ?? []
           if (sets.some((set) => !set.done && (set.weight || set.value))
             && !confirm('Replace this exercise and clear entered values for unfinished sets?')) return
           actions.swapExercise(session.id, i, replacement)
+          setLinkEditor(null)
           setSelectedExercise(sets.some((set) => set.done) ? i + 1 : i)
         },
       } : undefined}
@@ -360,9 +370,6 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
           <section className="superset-card" key={`superset-${first}-${second}`}>
             <header className="superset-head">
               <h3>Superset</h3>
-              <button className="link small" type="button" onClick={() => actions.unlinkSuperset(session.id, index)}>
-                Unlink exercises
-              </button>
             </header>
             {exercises[first]}
             {exercises[second]}
@@ -380,7 +387,11 @@ interface ExerciseFocus {
   onToggle: () => void
   onSetDone: () => void
   supersetOptions: { index: number; name: string }[]
+  linkedExercise?: string
+  linkEditorOpen: boolean
+  onToggleLink: () => void
   onLink: (partner: number) => void
+  onUnlink: () => void
   onSwap: (replacement: Exercise) => void
 }
 
@@ -426,20 +437,54 @@ function StrengthExercise({
   const summary = done.map((set) => formatSet(set, exercise.measure, unit)).filter(Boolean).join(' · ')
   return (
     <section className={`card exercise exercise-focused${focused.isCurrent ? ' current' : ''}${complete ? ' complete' : ''}`}>
-      <button
-        className="exercise-toggle"
-        data-exercise-index={exIdx}
-        aria-expanded={focused.expanded}
-        aria-controls={`${exercise.id}-${exIdx}-sets`}
-        onClick={focused.onToggle}
-      >
-        <span className="exercise-heading">
-          {title}
-          {complete && !focused.expanded && summary && <span className="exercise-summary">{summary}</span>}
-        </span>
-        <span className="exercise-status">{complete ? '✓ ' : ''}{done.length}/{sets.length}</span>
-        <Icon name="chevron" size={17} className={`exercise-chevron${focused.expanded ? ' open' : ''}`} />
-      </button>
+      <div className="exercise-card-head">
+        <button
+          className="exercise-toggle"
+          data-exercise-index={exIdx}
+          aria-expanded={focused.expanded}
+          aria-controls={`${exercise.id}-${exIdx}-sets`}
+          onClick={focused.onToggle}
+        >
+          <span className="exercise-heading">
+            {title}
+            {complete && !focused.expanded && summary && <span className="exercise-summary">{summary}</span>}
+          </span>
+          <span className="exercise-status">{complete ? '✓ ' : ''}{done.length}/{sets.length}</span>
+          <Icon name="chevron" size={17} className={`exercise-chevron${focused.expanded ? ' open' : ''}`} />
+        </button>
+        {(focused.linkedExercise || focused.supersetOptions.length > 0) && (
+          <button
+            type="button"
+            className={`exercise-link-button${focused.linkedExercise ? ' linked' : ''}`}
+            aria-label={`Superset link for ${exercise.name}`}
+            aria-expanded={focused.linkEditorOpen}
+            aria-controls={`superset-link-${exIdx}`}
+            onClick={focused.onToggleLink}
+          >
+            <span aria-hidden="true">🔗</span>
+          </button>
+        )}
+      </div>
+      {focused.linkEditorOpen && (focused.linkedExercise || focused.supersetOptions.length > 0) && (
+        <div className="exercise-link-panel" id={`superset-link-${exIdx}`}>
+          {focused.linkedExercise ? (
+            <>
+              <p>Linked to <strong>{focused.linkedExercise}</strong></p>
+              <button className="btn ghost small" type="button" onClick={focused.onUnlink}>Unlink</button>
+            </>
+          ) : (
+            <label className="superset-picker">
+              Pair with
+              <select value="" onChange={(event) => {
+                if (event.target.value) focused.onLink(Number(event.target.value))
+              }}>
+                <option value="" disabled>Choose an exercise</option>
+                {focused.supersetOptions.map((option) => <option key={option.index} value={option.index}>{option.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       {focused.expanded && (
         <div className="exercise-detail" id={`${exercise.id}-${exIdx}-sets`}>
           <StrengthSets session={session} exercise={exercise} exIdx={exIdx} unit={unit} focused={focused} />
@@ -467,9 +512,6 @@ function StrengthSets({
   const pendingSet = sets.findIndex((set) => !set.done)
   const last = lastPerformance(state, exercise.name, session.id)
   const [showNotes, setShowNotes] = useState(false)
-  const [choosingPartner, setChoosingPartner] = useState(false)
-
-
   return (
     <>
       {exercise.notes && (
@@ -483,25 +525,7 @@ function StrengthSets({
         <div className="row">
           <ExerciseSwap exercise={exercise} group={focused.group} onSwap={focused.onSwap} />
           <EquipmentSwap exercise={exercise} onSwap={focused.onSwap} />
-          {focused.supersetOptions.length > 0 && (
-            <button className="btn ghost small" type="button" aria-expanded={choosingPartner} onClick={() => setChoosingPartner(!choosingPartner)}>
-              Superset
-            </button>
-          )}
         </div>
-      )}
-      {focused && choosingPartner && focused.supersetOptions.length > 0 && (
-        <label className="superset-picker">
-          Pair with
-          <select value="" onChange={(event) => {
-            if (!event.target.value) return
-            focused.onLink(Number(event.target.value))
-            setChoosingPartner(false)
-          }}>
-            <option value="" disabled>Choose an exercise</option>
-            {focused.supersetOptions.map((option) => <option key={option.index} value={option.index}>{option.name}</option>)}
-          </select>
-        </label>
       )}
       {!focused && <LastTime exercise={exercise} last={last} unit={unit} />}
 

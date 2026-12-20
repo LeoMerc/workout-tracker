@@ -959,7 +959,39 @@ button:focus:not(:focus-visible) { outline: none; }
   gap: 8px;
   padding: 3px 4px;
 }
-.superset-head button { min-height: 36px; }
+.exercise-card-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.exercise-card-head .exercise-toggle { flex: 1; min-width: 0; }
+.exercise-link-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+}
+.exercise-link-button.linked, .exercise-link-button[aria-expanded="true"] {
+  background: var(--brand-soft);
+  border-color: var(--accent);
+}
+.exercise-link-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.superset-picker { flex: 1; }
 .superset-picker select {
   min-height: 44px;
   padding: 8px;
