@@ -10,6 +10,7 @@ import { BlockList, CircuitBanner } from './DayContent'
 import { Icon } from './Icon'
 import { IntervalTimer } from './IntervalTimer'
 import { EquipmentSwap } from './WorkoutPicker'
+import { ExerciseSwap } from './ExerciseSwap'
 
 const resultLabels: Record<LogField, { label: string; placeholder: string; numeric: boolean }> = {
   cal: { label: 'Total calories', placeholder: 'e.g. 180', numeric: true },
@@ -303,11 +304,11 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
         isCurrent: i === pendingExercise,
         onToggle: () => setSelectedExercise(i === expandedExercise ? null : i),
         onSetDone: () => onSetDone(i),
-        onSwap: () => {
+        onSwap: (replacement) => {
           const sets = session.sets[i] ?? []
           if (sets.some((set) => !set.done && (set.weight || set.value))
-            && !confirm('Swap equipment and clear entered values for unfinished sets?')) return
-          actions.swapEquipment(session.id, i)
+            && !confirm('Replace this exercise and clear entered values for unfinished sets?')) return
+          actions.swapExercise(session.id, i, replacement)
           setSelectedExercise(sets.some((set) => set.done) ? i + 1 : i)
         },
       } : undefined}
@@ -321,7 +322,7 @@ interface ExerciseFocus {
   isCurrent: boolean
   onToggle: () => void
   onSetDone: () => void
-  onSwap: () => void
+  onSwap: (replacement: Exercise) => void
 }
 
 function StrengthExercise({
@@ -416,7 +417,12 @@ function StrengthSets({
       )}
       {showNotes && <p className="ex-notes">{exercise.notes}</p>}
       {exercise.assisted && <p className="muted small">Enter the amount of assistance.</p>}
-      {focused && pendingSet >= 0 && <EquipmentSwap exercise={exercise} onSwap={focused.onSwap} />}
+      {focused && pendingSet >= 0 && (
+        <div className="row">
+          <ExerciseSwap exercise={exercise} onSwap={focused.onSwap} />
+          <EquipmentSwap exercise={exercise} onSwap={focused.onSwap} />
+        </div>
+      )}
       {!focused && <LastTime exercise={exercise} last={last} unit={unit} />}
 
       {sets.map((set, i) => (

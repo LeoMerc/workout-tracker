@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { formatClock } from './format'
 import { getProgram, getSessionDay, programs } from './programs'
-import { nextEquipment } from './programs/workoutChoices'
 import { resetSetTiming } from './timer'
 import type { AppState, Baseline, DailyEntry, Exercise, LogField, Run, Session, SetEntry, Unit } from './types'
 
@@ -132,20 +131,19 @@ export const actions = {
     return session.id
   },
 
-  swapEquipment(sessionId: string, index: number) {
+  swapExercise(sessionId: string, index: number, exercise: Exercise) {
     patchSession(sessionId, (session) => {
       const exercises = getSessionDay(session)?.exercises
       const current = exercises?.[index]
       if (!exercises || !current || session.finishedAt) return session
-      const swap = nextEquipment(current)
       const sets = session.sets[index] ?? []
       const completed = sets.filter((set) => set.done)
       const pendingCount = sets.length - completed.length
-      if (!swap || !pendingCount) return session
+      if (!pendingCount || current.name === exercise.name) return session
 
       const rows = exercises.map((exercise, i) => ({ exercise, sets: session.sets[i] ?? [] }))
       const replacement = {
-        exercise: { ...swap.exercise, sets: pendingCount },
+        exercise: { ...exercise, sets: pendingCount },
         sets: Array.from({ length: pendingCount }, emptySet),
       }
       const previous = { exercise: { ...current, sets: completed.length }, sets: completed }

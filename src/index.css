@@ -923,3 +923,21 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 .workout-picker-footer span { margin-right: auto; color: var(--muted); font-size: 13px; }
 .workout-picker-footer button:disabled { opacity: 0.5; cursor: default; }
+
+.exercise-swap-search { margin-top: 12px; }
+.exercise-swap-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.exercise-swap-choice span { color: var(--muted); text-align: right; }
