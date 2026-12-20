@@ -273,13 +273,34 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
   const [selectedExercise, setSelectedExercise] = useState<number | null>()
   const exerciseList = useRef<HTMLDivElement>(null)
   const checkedExercise = useRef<number | null>(null)
-  const pendingExercise = day.exercises.findIndex((_, i) => session.sets[i]?.some((set) => !set.done))
+  const pairs = session.supersets ?? []
+  const hasPending = (index: number) => session.sets[index]?.some((set) => !set.done)
+  const partnerOf = (index: number) => pairs.find((pair) => pair.includes(index))?.find((member) => member !== index)
+  const firstPending = day.exercises.findIndex((_, index) => hasPending(index))
+  let pendingExercise = firstPending
+  if (pairs.length) {
+    let lastExercise = -1
+    let lastCompleted = 0
+    day.exercises.forEach((_, index) => {
+      for (const set of session.sets[index] ?? []) {
+        if (set.done && set.doneAt && set.doneAt > lastCompleted) {
+          lastCompleted = set.doneAt
+          lastExercise = index
+        }
+      }
+    })
+    const partner = partnerOf(lastExercise)
+    if (partner !== undefined) {
+      if (hasPending(partner)) pendingExercise = partner
+      else if (hasPending(lastExercise)) pendingExercise = lastExercise
+    }
+  }
   const expandedExercise = selectedExercise === undefined ? pendingExercise : selectedExercise
 
   useEffect(() => {
     if (checkedExercise.current === null) return
     const target = exerciseList.current?.querySelector<HTMLElement>('.current-set')
-      ?? exerciseList.current?.querySelectorAll<HTMLButtonElement>('.exercise-toggle')[checkedExercise.current]
+      ?? exerciseList.current?.querySelector<HTMLButtonElement>(`[data-exercise-index="${checkedExercise.current}"]`)
     checkedExercise.current = null
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ block: 'nearest' })
@@ -287,6 +308,11 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
 
   function onSetDone(exerciseIndex: number) {
     checkedExercise.current = exerciseIndex
+    const partner = partnerOf(exerciseIndex)
+    if (partner !== undefined && hasPending(partner)) {
+      setSelectedExercise(partner)
+      return
+    }
     if (session.sets[exerciseIndex].filter((set) => !set.done).length === 1) {
       setSelectedExercise(undefined)
     }
@@ -305,6 +331,13 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
         isCurrent: i === pendingExercise,
         onToggle: () => setSelectedExercise(i === expandedExercise ? null : i),
         onSetDone: () => onSetDone(i),
+        supersetOptions: partnerOf(i) === undefined ? day.exercises.flatMap((candidate, index) =>
+          index !== i && partnerOf(index) === undefined && hasPending(index) ? [{ index, name: candidate.name }] : [],
+        ) : [],
+        onLink: (partner) => {
+          actions.linkSuperset(session.id, i, partner)
+          setSelectedExercise(i)
+        },
         onSwap: (replacement) => {
           const sets = session.sets[i] ?? []
           if (sets.some((set) => !set.done && (set.weight || set.value))
@@ -315,7 +348,29 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
       } : undefined}
     />
   ))
-  return focused ? <div className="strength-log" ref={exerciseList}>{exercises}</div> : exercises
+  if (!focused) return exercises
+  return (
+    <div className="strength-log" ref={exerciseList}>
+      {exercises.map((exercise, index) => {
+        const pair = pairs.find((candidate) => candidate.includes(index))
+        if (!pair) return exercise
+        const [first, second] = pair
+        if (index !== Math.min(first, second)) return null
+        return (
+          <section className="superset-card" key={`superset-${first}-${second}`}>
+            <header className="superset-head">
+              <h3>Superset</h3>
+              <button className="link small" type="button" onClick={() => actions.unlinkSuperset(session.id, index)}>
+                Unlink exercises
+              </button>
+            </header>
+            {exercises[first]}
+            {exercises[second]}
+          </section>
+        )
+      })}
+    </div>
+  )
 }
 
 interface ExerciseFocus {
@@ -324,6 +379,8 @@ interface ExerciseFocus {
   isCurrent: boolean
   onToggle: () => void
   onSetDone: () => void
+  supersetOptions: { index: number; name: string }[]
+  onLink: (partner: number) => void
   onSwap: (replacement: Exercise) => void
 }
 
@@ -371,6 +428,7 @@ function StrengthExercise({
     <section className={`card exercise exercise-focused${focused.isCurrent ? ' current' : ''}${complete ? ' complete' : ''}`}>
       <button
         className="exercise-toggle"
+        data-exercise-index={exIdx}
         aria-expanded={focused.expanded}
         aria-controls={`${exercise.id}-${exIdx}-sets`}
         onClick={focused.onToggle}
@@ -409,6 +467,8 @@ function StrengthSets({
   const pendingSet = sets.findIndex((set) => !set.done)
   const last = lastPerformance(state, exercise.name, session.id)
   const [showNotes, setShowNotes] = useState(false)
+  const [choosingPartner, setChoosingPartner] = useState(false)
+
 
   return (
     <>
@@ -423,7 +483,25 @@ function StrengthSets({
         <div className="row">
           <ExerciseSwap exercise={exercise} group={focused.group} onSwap={focused.onSwap} />
           <EquipmentSwap exercise={exercise} onSwap={focused.onSwap} />
+          {focused.supersetOptions.length > 0 && (
+            <button className="btn ghost small" type="button" aria-expanded={choosingPartner} onClick={() => setChoosingPartner(!choosingPartner)}>
+              Superset
+            </button>
+          )}
         </div>
+      )}
+      {focused && choosingPartner && focused.supersetOptions.length > 0 && (
+        <label className="superset-picker">
+          Pair with
+          <select value="" onChange={(event) => {
+            if (!event.target.value) return
+            focused.onLink(Number(event.target.value))
+            setChoosingPartner(false)
+          }}>
+            <option value="" disabled>Choose an exercise</option>
+            {focused.supersetOptions.map((option) => <option key={option.index} value={option.index}>{option.name}</option>)}
+          </select>
+        </label>
       )}
       {!focused && <LastTime exercise={exercise} last={last} unit={unit} />}
 

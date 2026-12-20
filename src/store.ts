@@ -131,6 +131,22 @@ export const actions = {
     return session.id
   },
 
+  linkSuperset(sessionId: string, first: number, second: number) {
+    patchSession(sessionId, (session) => {
+      const pairs = session.supersets ?? []
+      if (session.finishedAt || first === second || pairs.some((pair) => pair.includes(first) || pair.includes(second))) return session
+      if (![first, second].every((index) => session.sets[index]?.some((set) => !set.done))) return session
+      return { ...session, supersets: [...pairs, [first, second]] }
+    })
+  },
+
+  unlinkSuperset(sessionId: string, index: number) {
+    patchSession(sessionId, (session) => ({
+      ...session,
+      supersets: session.supersets?.filter((pair) => !pair.includes(index)),
+    }))
+  },
+
   swapExercise(sessionId: string, index: number, exercise: Exercise) {
     patchSession(sessionId, (session) => {
       const exercises = getSessionDay(session)?.exercises
@@ -152,6 +168,9 @@ export const actions = {
       return {
         ...session,
         exercises: rows.map((row) => row.exercise),
+        supersets: completed.length
+          ? session.supersets?.map(([first, second]) => [first >= index ? first + 1 : first, second >= index ? second + 1 : second])
+          : session.supersets,
         sets: Object.fromEntries(rows.map((row, i) => [i, row.sets])),
       }
     })

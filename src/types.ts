@@ -117,6 +117,8 @@ export interface Session {
   exercises?: Exercise[]
   /** Keyed by exercise index within the session workout. */
   sets: Record<number, SetEntry[]>
+  /** Pairs of exercise indexes within this session. */
+  supersets?: [number, number][]
   /** Cardio results, keyed by LogField. */
   results?: Partial<Record<LogField, string>>
   cardioTimer?: { startedAt: number; targetSeconds: number }

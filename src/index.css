@@ -942,3 +942,31 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 .exercise-swap-choice span { color: var(--muted); text-align: right; }
 .exercise-swap-filter { margin-top: 12px; }
+
+.superset-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--radius);
+  background: var(--brand-surface);
+}
+.superset-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+}
+.superset-head button { min-height: 36px; }
+.superset-picker select {
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
