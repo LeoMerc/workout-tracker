@@ -1,33 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatTarget } from '../format'
 import { pushPullLegs } from '../programs/pushPullLegs'
-import { workoutChoices } from '../programs/workoutChoices'
-import type { Exercise } from '../types'
+import { exerciseGroupLabels, workoutChoices } from '../programs/workoutChoices'
+import type { Exercise, ExerciseGroup } from '../types'
 
-const pullUps: Exercise = {
-  id: 'pull-ups',
-  name: 'Pull-ups',
-  sets: 2,
-  target: '6-10',
-  measure: 'reps',
-  bodyweight: true,
-}
+const alternatives = pushPullLegs.weeks.flatMap((week) =>
+  week.days.flatMap((day) => workoutChoices(day).map((exercise) => ({ exercise, group: day.exerciseGroup }))),
+)
 
-const alternatives = [
-  pullUps,
-  ...pushPullLegs.weeks.flatMap((week) => week.days.flatMap(workoutChoices)),
-]
+type GroupFilter = ExerciseGroup | 'all'
 
-export function ExerciseSwap({ exercise, onSwap }: {
+export function ExerciseSwap({ exercise, group, onSwap }: {
   exercise: Exercise
+  group?: ExerciseGroup
   onSwap: (replacement: Exercise) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<GroupFilter>(group ?? 'all')
   const search = query.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const choices = alternatives.filter((choice) =>
-    choice.name !== exercise.name && choice.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(search),
+  const choices = alternatives.filter(({ exercise: choice, group: choiceGroup }) =>
+    (filter === 'all' || filter === choiceGroup)
+    && choice.name !== exercise.name
+    && choice.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(search),
   )
 
   useEffect(() => {
@@ -39,7 +35,11 @@ export function ExerciseSwap({ exercise, onSwap }: {
 
   return (
     <>
-      <button className="btn ghost small" type="button" onClick={() => { setQuery(''); setOpen(true) }}>
+      <button className="btn ghost small" type="button" onClick={() => {
+        setQuery('')
+        setFilter(group ?? 'all')
+        setOpen(true)
+      }}>
         Swap exercise
       </button>
       {open && (
@@ -47,6 +47,15 @@ export function ExerciseSwap({ exercise, onSwap }: {
           <header className="workout-picker-head">
             <p className="eyebrow">{exercise.name}</p>
             <h2>Swap exercise</h2>
+            <label className="exercise-swap-filter">
+              Exercise group
+              <select value={filter} onChange={(event) => setFilter(event.target.value as GroupFilter)}>
+                {Object.entries(exerciseGroupLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+                <option value="all">All groups</option>
+              </select>
+            </label>
             <input
               className="exercise-swap-search"
               type="search"
@@ -57,7 +66,7 @@ export function ExerciseSwap({ exercise, onSwap }: {
             />
           </header>
           <div className="workout-picker-list">
-            {choices.map((choice) => (
+            {choices.map(({ exercise: choice }) => (
               <button
                 type="button"
                 key={choice.id}

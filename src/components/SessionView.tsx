@@ -301,6 +301,7 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
       unit={unit}
       focused={focused ? {
         expanded: i === expandedExercise,
+        group: day.exerciseGroup,
         isCurrent: i === pendingExercise,
         onToggle: () => setSelectedExercise(i === expandedExercise ? null : i),
         onSetDone: () => onSetDone(i),
@@ -319,6 +320,7 @@ function StrengthLog({ session, day, unit, focused }: { session: Session; day: D
 
 interface ExerciseFocus {
   expanded: boolean
+  group?: Day['exerciseGroup']
   isCurrent: boolean
   onToggle: () => void
   onSetDone: () => void
@@ -419,7 +421,7 @@ function StrengthSets({
       {exercise.assisted && <p className="muted small">Enter the amount of assistance.</p>}
       {focused && pendingSet >= 0 && (
         <div className="row">
-          <ExerciseSwap exercise={exercise} onSwap={focused.onSwap} />
+          <ExerciseSwap exercise={exercise} group={focused.group} onSwap={focused.onSwap} />
           <EquipmentSwap exercise={exercise} onSwap={focused.onSwap} />
         </div>
       )}

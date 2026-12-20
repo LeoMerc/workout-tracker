@@ -46,6 +46,8 @@ export type LogField = 'cal' | 'rpm' | 'time'
 
 export type DayKind = 'strength' | 'circuit' | 'cardio' | 'test' | 'rest'
 
+export type ExerciseGroup = 'push' | 'pull' | 'legs' | 'core'
+
 export interface Day {
   id: string
   /** Increment when the exercise order changes for a day with existing logs. */
@@ -54,6 +56,7 @@ export interface Day {
   label?: string
   title: string
   kind: DayKind
+  exerciseGroup?: ExerciseGroup
   optional?: boolean
   rpe?: string
   /** Circuit days only: rest between rounds, as written. */

@@ -24,6 +24,7 @@ export const pushPullLegs = buildProgram({
       days: [
         {
           title: 'Push + Cardio',
+          exerciseGroup: 'push',
           kind: 'strength',
           exercises: [
             ex('Bench Press', 3, '6-10'),
@@ -38,6 +39,7 @@ export const pushPullLegs = buildProgram({
         },
         {
           title: 'Pull + Cardio',
+          exerciseGroup: 'pull',
           kind: 'strength',
           exercises: [
             ex('Lat Pulldown', 3, '8-12'),
@@ -52,6 +54,7 @@ export const pushPullLegs = buildProgram({
         },
         {
           title: 'Legs + Cardio',
+          exerciseGroup: 'legs',
           kind: 'strength',
           exercises: [
             ex('Leg Press', 3, '8-12'),
@@ -65,6 +68,7 @@ export const pushPullLegs = buildProgram({
         },
         {
           title: 'Cardio + Core',
+          exerciseGroup: 'core',
           kind: 'strength',
           revision: 2,
           blocksFirst: true,
